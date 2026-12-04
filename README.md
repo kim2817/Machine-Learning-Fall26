@@ -8,3 +8,10 @@ github repo link: https://github.com/kim2817/Machine-Learning-Fall26
 | Karma, Eyad | Classification | Classification preprocessing and Logistic Regression model |
 | Jasmin | EDA and Clustering | Exploratory data analysis and K-Means clustering |
 | Yahia, Hamza | Regression | Regression preprocessing and Linear Regression model |
+
+## Running the app
+
+```bash
+pip install -r requirements.txt
+streamlit run app/app.py
+```
