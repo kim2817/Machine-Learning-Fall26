@@ -1,6 +1,7 @@
 {
   "search_method": "RandomizedSearchCV (n_iter=40, 5-fold StratifiedKFold)",
-  "optimization_metric": "f1",
+  "optimization_metric": "accuracy",
+  "random_state": 42,
   "search_space": {
     "clf__hidden_layer_sizes": [
       "(64,)",
@@ -28,15 +29,34 @@
     ]
   },
   "best_params": {
-    "learning_rate_init": 0.001,
-    "hidden_layer_sizes": [
-      128
-    ],
-    "batch_size": 64,
-    "alpha": 0.01,
-    "activation": "tanh"
+    "learning_rate_init": "0.0003",
+    "hidden_layer_sizes": "(128,)",
+    "batch_size": "64",
+    "alpha": "0.0001",
+    "activation": "relu"
   },
-  "best_cv_f1": 0.6460374069521626,
-  "pca_k": 33,
-  "best_threshold": 0.323233660595489
+  "best_cv_accuracy": 0.8632440799233777,
+  "models": {
+    "MLP (Baseline)": {
+      "params": "sklearn defaults (max_iter=300, early_stopping=True, n_iter_no_change=20)"
+    },
+    "MLP (Tuned)": {
+      "best_params": {
+        "learning_rate_init": "0.0003",
+        "hidden_layer_sizes": "(128,)",
+        "batch_size": "64",
+        "alpha": "0.0001",
+        "activation": "relu"
+      }
+    },
+    "MLP (Tuned + Threshold)": {
+      "best_threshold": 0.5151515154433434
+    },
+    "PCA + MLP (Tuned)": {
+      "pca_n_components": 35
+    },
+    "LDA + MLP (Tuned)": {
+      "lda_n_components": 1
+    }
+  }
 }
