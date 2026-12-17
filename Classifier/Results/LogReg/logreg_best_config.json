@@ -24,22 +24,22 @@
     "LR (Tuned)": {
       "best_params": {
         "clf__C": 1.0,
-        "clf__class_weight": "balanced",
-        "clf__l1_ratio": 0.0,
-        "clf__solver": "lbfgs"
+        "clf__class_weight": null,
+        "clf__l1_ratio": 1.0,
+        "clf__solver": "saga"
       },
-      "best_cv_f1": 0.7493042981188655
+      "best_cv_f1": 0.8143913840049549
     },
     "PCA + LR (Baseline)": {
       "pca_n_components": 0.95
     },
     "PCA + LR (Tuned)": {
       "best_params": {
-        "clf__C": 0.01,
-        "clf__class_weight": "balanced",
+        "clf__C": 1.0,
+        "clf__class_weight": null,
         "pca__n_components": 0.95
       },
-      "best_cv_f1": 0.7398374069708884
+      "best_cv_f1": 0.806837858321912
     },
     "LDA + LR (Baseline)": {
       "lda_n_components": 1,
@@ -48,11 +48,11 @@
     "LDA + LR (Tuned)": {
       "best_params": {
         "clf__C": 0.01,
-        "clf__class_weight": "balanced",
-        "lda__shrinkage": null,
-        "lda__solver": "svd"
+        "clf__class_weight": null,
+        "lda__shrinkage": "auto",
+        "lda__solver": "eigen"
       },
-      "best_cv_f1": 0.7384298919218388
+      "best_cv_f1": 0.8094506924485471
     }
   }
 }
