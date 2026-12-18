@@ -1,6 +1,26 @@
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# every model the app loads lives under artifacts/:
+#   pretrained/  copies of the notebook models  (python main.py collect-pretrained)
+#   trained/     models trained with main.py or the Train page (config.yaml paths.artifacts)
+ARTIFACTS = ROOT / "artifacts"
+PRETRAINED = ARTIFACTS / "pretrained"
+TRAINED = ARTIFACTS / "trained"
+
+
+def ensure_pretrained():
+    """Create artifacts/pretrained from the notebook folders the first time the app runs (e.g. after a fresh clone)."""
+    if not PRETRAINED.exists():
+        if str(ROOT) not in sys.path:
+            sys.path.append(str(ROOT))
+        from src.pretrained import collect
+        collect(verbose=False)
+
+
+ensure_pretrained()
 
 RAW_DATA = ROOT / "DatasetML.csv"
 CLEAN_DATA = ROOT / "H2_cleaned.csv"
@@ -11,9 +31,9 @@ CLF_DATA = ROOT / "Classifier/H2_Cleaned_classification.csv"
 # family -> file prefix used in <results>/<family>/<prefix>_comparison.csv etc.
 CLF_FAMILIES = {"LogReg": "logreg", "RandomForest": "rf", "XGBoost": "xgboost", "MLP": "mlp"}
 
-# where each kind of output lives: (written by `python main.py train`, older notebook runs)
+# where each kind of output lives: (trained with main.py / the Train page, pretrained notebook run)
 CLF_DIRS = {
-    "models": (ROOT / "artifacts/classification", ROOT / "Classifier/Model"),
+    "models": (TRAINED / "classification", PRETRAINED / "classification"),
     "results": (ROOT / "outputs/tables/classification", ROOT / "Classifier/Results"),
     "images": (ROOT / "outputs/figures/classification", ROOT / "Classifier/Images"),
 }
@@ -28,14 +48,14 @@ def clf_trained_by_script(family):
 
 
 def clf_dir(kind, family):
-    """Folder of one model family: the main.py run if there is one, else the notebook run."""
+    """Folder of one model family: the app-trained run if there is one, else the pretrained (notebook) run."""
     new, old = CLF_DIRS[kind]
     return (new if clf_trained_by_script(family) else old) / family
 
 
 def clf_schema():
     new = CLF_DIRS["models"][0] / "feature_schema.json"
-    return new if new.exists() else CLF_DIRS["results"][1] / "MLP/feature_schema.json"
+    return new if new.exists() else CLF_DIRS["models"][1] / "feature_schema.json"
 
 
 DEPLOYED_CLASSIFIER_FAMILY = "XGBoost"
@@ -45,6 +65,7 @@ DEPLOYED_CLASSIFIER_NAME = "XGBoost (Tuned)"
 def deployed_classifier():
     return clf_dir("models", DEPLOYED_CLASSIFIER_FAMILY) / "xgboost_tuned.joblib"
 
+
 CLF_SELECTION_RULE = ("highest mean 5-fold CV accuracy on the training set, the same metric the tuning optimized "
                       "(the test set was not used to choose)")
 
@@ -52,12 +73,13 @@ CLF_SELECTION_RULE = ("highest mean 5-fold CV accuracy on the training set, the 
 REG_DATA = ROOT / "Regression/Data"
 REG_TRAIN_CSV = REG_DATA / "train.csv"
 REG_CATEGORIES = REG_DATA / "regression_categories.json"
-REG_RESULTS = ROOT / "Regression/Results"   # results copied from the notebooks (used until main.py has trained)
+REG_RESULTS = ROOT / "Regression/Results"   # notebook results (used until main.py has trained a family)
+REG_MODELS = PRETRAINED / "regression"      # notebook models copied by collect-pretrained: <family>/<name>.joblib
 # family -> file prefix used in <results>/<family>/<prefix>_comparison.csv etc.
 REG_FAMILIES = {"LinearRegression": "linear", "RandomForest": "rf", "XGBoost": "xgboost"}
-# written by `python main.py train --task regression`
+# written by `python main.py train --task regression` (or the Train page)
 REG_DIRS = {
-    "models": ROOT / "artifacts/regression",
+    "models": TRAINED / "regression",
     "results": ROOT / "outputs/tables/regression",
     "images": ROOT / "outputs/figures/regression",
 }
@@ -81,11 +103,12 @@ DEPLOYED_REGRESSOR_NAME = "XGBoost (Tuned)"
 
 
 def deployed_regressor():
-    """The tuned XGBoost from main.py if it has been trained, else the one saved by Regression/XGBoost/tuned.ipynb.
-    Both are plain XGBRegressors on the same 25 columns, so inference.regression_frame works for either."""
+    """The tuned XGBoost from main.py if it has been trained, else the pretrained copy of the one saved by
+    Regression/XGBoost/tuned.ipynb. Both are plain XGBRegressors on the same 25 columns, so
+    inference.regression_frame works for either."""
     if reg_trained_by_script(DEPLOYED_REGRESSOR_FAMILY):
         return reg_dir("models", DEPLOYED_REGRESSOR_FAMILY) / "xgboost_tuned.joblib"
-    return ROOT / "Regression/XGBoost/tuned.joblib"
+    return REG_MODELS / DEPLOYED_REGRESSOR_FAMILY / "tuned.joblib"
 
 
 REG_SELECTION_RULE = "lowest mean CV MAE on the time-based validation folds (the test set was not used to choose)"
@@ -94,6 +117,7 @@ REG_SELECTION_RULE = "lowest mean CV MAE on the time-based validation folds (the
 CLU_DATA = ROOT / "Clustering/data/H2_Cleaned_clustering.csv"     # scaled model input
 CLU_PROFILE_DATA = ROOT / "Clustering/data/H2_notdropped.csv"     # same rows, original units
 CLU_FIGS = ROOT / "Clustering/figs/preprocessing"
+CLU_MODELS = PRETRAINED / "clustering"                            # <algo>/<algo>_{baseline,tuned}.joblib
 CLU_ALGOS = ["kmeans", "agglo", "gmm", "dbscan", "hdbscan"]
 CLU_NAMES = {"kmeans": "K-Means", "agglo": "Agglomerative", "gmm": "Gaussian Mixture",
              "dbscan": "DBSCAN", "hdbscan": "HDBSCAN"}

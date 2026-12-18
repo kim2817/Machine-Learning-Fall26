@@ -7,8 +7,8 @@ CLAUDE.md
 .venv
 project/artifacts/**/*.joblib
 
-# trained models from main.py (regenerate with the README commands)
-artifacts/**/*.joblib
+# saved models: pretrained copies + app-trained (regenerate with the README commands)
+artifacts/
 outputs/logs/
 
 # editor settings (local only)

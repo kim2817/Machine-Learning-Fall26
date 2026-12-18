@@ -3,9 +3,11 @@
     python main.py train --task classification --model logreg
     python main.py train --task classification --model all
     python main.py train --task regression --model xgboost
+    python main.py collect-pretrained
 
-Each run trains the baseline and tuned versions of a model and writes
-artifacts/<task>/<model>, outputs/tables/<task>/<model> and outputs/figures/<task>/<model>.
+Each training run trains the baseline and tuned versions of a model and writes
+artifacts/trained/<task>/<model>, outputs/tables/<task>/<model> and outputs/figures/<task>/<model>.
+collect-pretrained copies the notebook models into artifacts/pretrained/.
 """
 import argparse
 import importlib
@@ -47,9 +49,15 @@ def main():
                            help=f"classification: {', '.join(CLASSIFICATION_MODELS)}; "
                                 f"regression: {', '.join(REGRESSION_MODELS)}; or all (default)")
 
+    sub.add_parser("collect-pretrained",
+                   help="copy the notebook models into artifacts/pretrained/ (the originals are not changed)")
+
     args = parser.parse_args()
     if args.command == "train":
         train(args.task, args.model)
+    elif args.command == "collect-pretrained":
+        from src.pretrained import collect
+        collect()
 
 
 if __name__ == "__main__":

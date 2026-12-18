@@ -59,7 +59,7 @@ def classification_results():
     for family, prefix in config.CLF_FAMILIES.items():
         path = config.clf_dir("results", family) / f"{prefix}_comparison.csv"
         if path.exists():
-            source = "main.py" if config.clf_trained_by_script(family) else "notebook"
+            source = "trained in app" if config.clf_trained_by_script(family) else "pretrained"
             frames.append(pd.read_csv(path).assign(Family=family, Source=source))
     return pd.concat(frames, ignore_index=True)
 
@@ -96,8 +96,8 @@ def regression_results() -> pd.DataFrame:
 def regression_models():
     """'Family / file' -> path of every regression model the Predict tab can use.
 
-    main.py models for the families it has trained; otherwise the notebook XGBoost baseline and tuned model
-    (the Linear Regression and Random Forest notebooks saved no model).
+    main.py models for the families it has trained; otherwise the pretrained copies of the notebook models
+    (only XGBoost saved models; the Linear Regression and Random Forest notebooks saved none).
     """
     models = {}
     for family in config.REG_FAMILIES:
@@ -106,7 +106,7 @@ def regression_models():
                 models[f"{family} / {path.stem}"] = path
         elif family == "XGBoost":
             for name in ["baseline", "tuned"]:
-                path = config.ROOT / "Regression/XGBoost" / f"{name}.joblib"
+                path = config.REG_MODELS / family / f"{name}.joblib"
                 if path.exists():
                     models[f"{family} / {name} (notebook)"] = path
     return models
@@ -120,6 +120,20 @@ def regression_tuning(family):
     return load_json(config.REG_RESULTS / "regression_tuning.json")[family], "notebook"
 
 
+def all_classification_models():
+    """Every saved classification pipeline from both sources, newest source first per family:
+    'Family / file · source' -> path. Lets the Predict tab compare an app-trained model with the pretrained one."""
+    from datetime import datetime
+    new_root, old_root = config.CLF_DIRS["models"]
+    models = {}
+    for family in config.CLF_FAMILIES:
+        for root, source in ((new_root, "trained in app"), (old_root, "pretrained")):
+            for p in sorted((root / family).glob("*.joblib")):
+                when = datetime.fromtimestamp(p.stat().st_mtime).strftime("%b %d %H:%M")
+                models[f"{family} / {p.stem} · {source} ({when})"] = p
+    return models
+
+
 def clear_caches():
     """Forget loaded data and models so freshly trained files are read."""
     st.cache_data.clear()
@@ -127,16 +141,18 @@ def clear_caches():
 
 
 def artifact_table():
-    """Every model file the app can load, and whether it is on disk."""
-    rows = [("Classification", "deployed", config.deployed_classifier()),
-            ("Regression", "deployed", config.deployed_regressor())]
-    rows += [("Classification", name.split(" / ")[0], p) for name, p in classification_models().items()]
-    rows += [("Regression", p.parent.name, p) for p in sorted((config.ROOT / "Regression").glob("*/*.joblib"))]
-    rows += [("Regression", p.parent.name, p) for p in sorted(config.REG_DIRS["models"].glob("*/*.joblib"))]
-    rows += [("Clustering", p.parent.parent.name, p) for p in sorted((config.ROOT / "Clustering").glob("*/model/*.joblib"))]
+    """Every model file under artifacts/ (pretrained and trained), plus the two deployed models."""
+    rows = [{"Source": "deployed", "Task": "classification", "Group": config.DEPLOYED_CLASSIFIER_NAME,
+             "path": config.deployed_classifier()},
+            {"Source": "deployed", "Task": "regression", "Group": config.DEPLOYED_REGRESSOR_NAME,
+             "path": config.deployed_regressor()}]
+    for source in ("pretrained", "trained"):
+        for p in sorted((config.ARTIFACTS / source).glob("*/*/*")):
+            if p.suffix in (".joblib", ".npy"):
+                rows.append({"Source": source, "Task": p.parent.parent.name, "Group": p.parent.name, "path": p})
     return pd.DataFrame([{
-        "Task": task, "Group": group,
-        "File": str(p.relative_to(config.ROOT)).replace("\\", "/"),
-        "Found": p.exists(),
-        "Size (MB)": round(p.stat().st_size / 1e6, 2) if p.exists() else None,
-    } for task, group, p in rows])
+        **{k: v for k, v in row.items() if k != "path"},
+        "File": row["path"].relative_to(config.ROOT).as_posix(),
+        "Found": row["path"].exists(),
+        "Size (MB)": round(row["path"].stat().st_size / 1e6, 2) if row["path"].exists() else None,
+    } for row in rows])

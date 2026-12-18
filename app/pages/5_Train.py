@@ -34,8 +34,8 @@ model = right.selectbox("Model", ["all"] + models, disabled=running,
 
 st.caption(
     f"Settings from config.yaml (seed, split, CV folds, XGBoost device). Output: "
-    f"`artifacts/{task}/<family>`, `outputs/tables/{task}/<family>`, `outputs/figures/{task}/<family>`. "
-    "Existing files there are replaced; the notebook results in Classifier/ and Regression/ are never touched.")
+    f"`artifacts/trained/{task}/<family>`, `outputs/tables/{task}/<family>`, `outputs/figures/{task}/<family>`. "
+    "Existing files there are replaced; the pretrained models in artifacts/pretrained are never touched.")
 if st.button("Start training", type="primary", disabled=running):
     jobs.start(task, model)
     st.rerun()
@@ -83,10 +83,11 @@ if status and status["state"] in ("finished", "stopped"):
     if status["task"] == "classification":
         results = classification_results()
         cols = ["Model", "CV Accuracy", "CV F1", "Test Acc", "Test F1", "Test ROC-AUC", "Train Time (s)", "CV Fit Time (s)"]
+        new = results[results["Family"].isin(trained) & (results["Source"] == "trained in app")]
     else:
         results = regression_results()
         cols = ["Model", "CV MAE", "CV R2", "Test MAE", "Test RMSE", "Test R2", "Fit time (s)", "CV fit time (s)"]
-    new = results[results["Family"].isin(trained) & (results["Source"] == "main.py")]
+        new = results[results["Family"].isin(trained) & (results["Source"] == "main.py")]
     if len(new):
         st.dataframe(new[[c for c in cols if c in new]], hide_index=True, width="stretch")
 
@@ -95,15 +96,15 @@ st.subheader("Results the app is using")
 using = [{
     "Task": "classification",
     "Family": family,
-    "Source": "main.py run" if config.clf_trained_by_script(family) else "notebook run",
+    "Source": "trained in app" if config.clf_trained_by_script(family) else "pretrained",
     "Models": config.clf_dir("models", family).relative_to(config.ROOT).as_posix(),
     "Tables": config.clf_dir("results", family).relative_to(config.ROOT).as_posix(),
 } for family in config.CLF_FAMILIES]
 for family in config.REG_FAMILIES:
     if config.reg_trained_by_script(family):
-        source, models, tables = "main.py run", config.reg_dir("models", family), config.reg_dir("results", family)
+        source, models, tables = "trained in app", config.reg_dir("models", family), config.reg_dir("results", family)
     else:
-        source, models, tables = "notebook run", config.ROOT / "Regression" / family, config.REG_RESULTS
+        source, models, tables = "pretrained", config.REG_MODELS / family, config.REG_RESULTS
     using.append({"Task": "regression", "Family": family, "Source": source,
                   "Models": models.relative_to(config.ROOT).as_posix(),
                   "Tables": tables.relative_to(config.ROOT).as_posix()})

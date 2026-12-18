@@ -6,7 +6,7 @@ import streamlit as st
 import config
 from forms import booking_form
 from inference import classification_frame
-from utils import (classification_models, classification_results, load_csv, load_json, load_model, mean_of,
+from utils import (all_classification_models, classification_results, load_csv, load_json, load_model, mean_of,
                    show_figures)
 
 st.set_page_config(page_title="Classification", layout="wide")
@@ -19,13 +19,16 @@ predict_tab, compare_tab, tuning_tab, dimred_tab, figures_tab = st.tabs(
 
 # ---------- predict ----------
 with predict_tab:
-    models = classification_models()
+    models = all_classification_models()
     deployed = next(k for k, p in models.items() if p == config.deployed_classifier())
-    choice = st.selectbox("Model", list(models), index=list(models).index(deployed),
-                          help="Any saved pipeline can be used; the deployed one is selected by default.")
+    choice = st.selectbox(
+        "Model", list(models), index=list(models).index(deployed),
+        help="'pretrained' = the notebook models (artifacts/pretrained); 'trained in app' = models from the Train page "
+             "(artifacts/trained). The deployed model is selected by default.")
     booking = booking_form("clf_form", extras=("classification",))
     if booking is not None:
-        model = load_model(models[choice])
+        path = models[choice]
+        model = load_model(path)
         X = classification_frame(booking, model.feature_names_in_, load_json(config.clf_schema()))
         prob = float(model.predict_proba(X)[0, 1])
         label = int(model.predict(X)[0])
@@ -33,6 +36,18 @@ with predict_tab:
         a.metric("Prediction", "Canceled" if label else "Not canceled")
         b.metric("Cancellation probability", f"{prob:.1%}")
         st.progress(prob)
+
+        # the same model from the other source (pretrained vs trained in app), if both exist
+        new_root, old_root = config.CLF_DIRS["models"]
+        other_root = old_root if path.is_relative_to(new_root) else new_root
+        other = other_root / path.parent.name / path.name
+        if other.exists():
+            other_model = load_model(other)
+            other_X = classification_frame(booking, other_model.feature_names_in_, load_json(config.clf_schema()))
+            other_prob = float(other_model.predict_proba(other_X)[0, 1])
+            other_source = "pretrained" if other_root == old_root else "trained in app"
+            st.info(f"Same model, **{other_source}** version: "
+                    f"{'Canceled' if other_model.predict(other_X)[0] else 'Not canceled'} ({other_prob:.1%})")
         if not date(2015, 7, 1) <= booking["arrival_date"] <= date(2017, 8, 31):
             st.warning("The arrival date is outside the training period (Jul 2015 to Aug 2017): "
                        "the model has never seen this year, so the prediction is an extrapolation.")
