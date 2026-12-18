@@ -6,3 +6,7 @@ cache_agglo
 CLAUDE.md
 .venv
 project/artifacts/**/*.joblib
+
+# trained models from main.py (regenerate with the README commands)
+artifacts/**/*.joblib
+outputs/logs/

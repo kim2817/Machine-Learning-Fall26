@@ -1,0 +1,7 @@
+Model,Family,Version,CV MAE,CV RMSE,CV R2,Test MAE,Test RMSE,Test R2,Fit time (s),Source
+Linear Regression (Baseline),LinearRegression,Baseline,16.347,23.219,0.537,,,,0.217,LinearRegression/baseline.ipynb + tuned.ipynb
+Ridge alpha=10 (Tuned),LinearRegression,Tuned,16.340,23.219,0.537,,,,0.100,LinearRegression/tuned.ipynb
+Random Forest (Baseline),RandomForest,Baseline,19.745,26.375,0.398,,,,3.853,RandomForest/tuned.ipynb
+Random Forest (Tuned),RandomForest,Tuned,17.169,23.874,0.516,,,,2.110,RandomForest/tuned.ipynb
+XGBoost (Baseline),XGBoost,Baseline,14.600,,0.638,15.311,21.660,0.7325,1.5,XGBoost/baseline.ipynb
+XGBoost (Tuned),XGBoost,Tuned,13.717,,0.667,15.373,21.596,0.7341,1.1,XGBoost/tuned.ipynb
