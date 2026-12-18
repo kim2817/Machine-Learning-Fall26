@@ -1,5 +1,8 @@
 /blipatests/*
 eyadtests/
-*/__pycache__/*
+__pycache__/
+*.py[cod]
 cache_agglo
 CLAUDE.md
+.venv
+project/artifacts/**/*.joblib
