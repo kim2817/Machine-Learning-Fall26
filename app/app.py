@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 import config
-from utils import artifact_table, classification_results, clear_caches, load_csv, load_model, mean_of
+from utils import artifact_table, classification_results, clear_caches, load_model, mean_of, regression_results
 
 st.set_page_config(page_title="City Hotel (H2) Booking Demand", layout="wide")
 
@@ -30,7 +30,7 @@ with left:
 
 with right:
     st.subheader("Regression: ADR")
-    reg = load_csv(config.REG_RESULTS / "regression_comparison.csv").set_index("Model").loc[config.DEPLOYED_REGRESSOR_NAME]
+    reg = regression_results().set_index("Model").loc[config.DEPLOYED_REGRESSOR_NAME]
     st.markdown(f"**{config.DEPLOYED_REGRESSOR_NAME}**  \nSelection rule: {config.REG_SELECTION_RULE}.")
     a, b, c, d = st.columns(4)
     a.metric("CV MAE", f"{reg['CV MAE']:.2f} €")
@@ -47,7 +47,7 @@ st.write(
 if st.button("Load artifacts", type="primary"):
     clear_caches()
     loaded = []
-    for path in [config.deployed_classifier(), config.DEPLOYED_REGRESSOR]:
+    for path in [config.deployed_classifier(), config.deployed_regressor()]:
         model = load_model(path)
         loaded.append(f"{path.relative_to(config.ROOT).as_posix()}: {type(model).__name__}")
     st.success("Loaded " + ", ".join(loaded))

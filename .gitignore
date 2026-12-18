@@ -10,3 +10,10 @@ project/artifacts/**/*.joblib
 # trained models from main.py (regenerate with the README commands)
 artifacts/**/*.joblib
 outputs/logs/
+
+# editor settings (local only)
+.vscode/
+
+# personal study notes (local only)
+src/regression/NOTES.md
+src/regression/NOTES.pdf

@@ -3,7 +3,7 @@ import streamlit as st
 
 import config
 import jobs
-from utils import classification_results, clear_caches
+from utils import classification_results, clear_caches, regression_results
 
 st.set_page_config(page_title="Train", layout="wide")
 st.title("Train models")
@@ -13,9 +13,14 @@ st.write(
     "and figures are saved. When the run finishes, the rest of the app switches to the new results automatically."
 )
 
-FAMILY_OF = {"logreg": "LogReg", "random_forest": "RandomForest", "xgboost": "XGBoost", "mlp": "MLP"}
-DURATION = {"logreg": "minutes", "random_forest": "tens of minutes", "xgboost": "the longest (64-setting grid)",
-            "mlp": "tens of minutes"}
+FAMILY_OF = {"logreg": "LogReg", "random_forest": "RandomForest", "xgboost": "XGBoost", "mlp": "MLP",
+             "linear": "LinearRegression"}
+DURATION = {
+    "classification": {"logreg": "minutes", "random_forest": "tens of minutes",
+                       "xgboost": "the longest (64-setting grid)", "mlp": "tens of minutes"},
+    "regression": {"linear": "about a minute", "random_forest": "minutes",
+                   "xgboost": "the longest (50 Optuna trials)"},
+}
 
 running = jobs.is_running()
 
@@ -25,12 +30,12 @@ task = left.selectbox("Task", list(jobs.TASKS), disabled=running)
 models = list(jobs.TASKS[task])
 model = right.selectbox("Model", ["all"] + models, disabled=running,
                         format_func=lambda m: "all model families" if m == "all" else
-                        f"{FAMILY_OF.get(m, m)} ({DURATION.get(m, '')})")
+                        f"{FAMILY_OF.get(m, m)} ({DURATION[task].get(m, '')})")
 
 st.caption(
     f"Settings from config.yaml (seed, split, CV folds, XGBoost device). Output: "
     f"`artifacts/{task}/<family>`, `outputs/tables/{task}/<family>`, `outputs/figures/{task}/<family>`. "
-    "Existing files there are replaced; the notebook results in Classifier/ are never touched.")
+    "Existing files there are replaced; the notebook results in Classifier/ and Regression/ are never touched.")
 if st.button("Start training", type="primary", disabled=running):
     jobs.start(task, model)
     st.rerun()
@@ -72,23 +77,37 @@ monitor()
 
 # ---------- results of the trained families ----------
 status = jobs.status()
-if status and status["state"] in ("finished", "stopped") and status["task"] == "classification":
+if status and status["state"] in ("finished", "stopped"):
     st.subheader("New results")
-    trained = [FAMILY_OF[m] for m in (list(jobs.TASKS["classification"]) if status["model"] == "all" else [status["model"]])]
-    results = classification_results()
+    trained = [FAMILY_OF[m] for m in (list(jobs.TASKS[status["task"]]) if status["model"] == "all" else [status["model"]])]
+    if status["task"] == "classification":
+        results = classification_results()
+        cols = ["Model", "CV Accuracy", "CV F1", "Test Acc", "Test F1", "Test ROC-AUC", "Train Time (s)", "CV Fit Time (s)"]
+    else:
+        results = regression_results()
+        cols = ["Model", "CV MAE", "CV R2", "Test MAE", "Test RMSE", "Test R2", "Fit time (s)", "CV fit time (s)"]
     new = results[results["Family"].isin(trained) & (results["Source"] == "main.py")]
     if len(new):
-        cols = ["Model", "CV Accuracy", "CV F1", "Test Acc", "Test F1", "Test ROC-AUC", "Train Time (s)", "CV Fit Time (s)"]
         st.dataframe(new[[c for c in cols if c in new]], hide_index=True, width="stretch")
 
 # ---------- which results the app is using ----------
 st.subheader("Results the app is using")
-st.dataframe(pd.DataFrame([{
+using = [{
+    "Task": "classification",
     "Family": family,
     "Source": "main.py run" if config.clf_trained_by_script(family) else "notebook run",
     "Models": config.clf_dir("models", family).relative_to(config.ROOT).as_posix(),
     "Tables": config.clf_dir("results", family).relative_to(config.ROOT).as_posix(),
-} for family in config.CLF_FAMILIES]), hide_index=True, width="stretch")
+} for family in config.CLF_FAMILIES]
+for family in config.REG_FAMILIES:
+    if config.reg_trained_by_script(family):
+        source, models, tables = "main.py run", config.reg_dir("models", family), config.reg_dir("results", family)
+    else:
+        source, models, tables = "notebook run", config.ROOT / "Regression" / family, config.REG_RESULTS
+    using.append({"Task": "regression", "Family": family, "Source": source,
+                  "Models": models.relative_to(config.ROOT).as_posix(),
+                  "Tables": tables.relative_to(config.ROOT).as_posix()})
+st.dataframe(pd.DataFrame(using), hide_index=True, width="stretch")
 
 logs = jobs.past_logs()
 if logs:

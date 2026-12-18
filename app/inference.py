@@ -76,8 +76,8 @@ def load_regression_reference():
     }
 
 
-def regression_frame(booking: dict, feature_names, ref: dict) -> pd.DataFrame:
-    """Raw booking -> the 25 engineered columns of the tuned XGBoost regressor
+def _regression_row(booking: dict, ref: dict) -> dict:
+    """Raw booking -> one row with every column of Regression/Data/train.csv
     (same formulas as Regression/Preprocessing/preprocess.ipynb)."""
     arrival = booking["arrival_date"]
     booked_on = arrival - timedelta(days=int(booking["LeadTime"]))
@@ -90,12 +90,25 @@ def regression_frame(booking: dict, feature_names, ref: dict) -> pd.DataFrame:
         "BookedMonth": booked_on.month,
         "BookedWeekday": booked_on.weekday(),
         "TotalNights": booking["StaysInWeekendNights"] + booking["StaysInWeekNights"],
+        "TotalGuests": booking["Adults"] + booking["Children"] + booking["Babies"],
         "HasAgent": int(str(booking["Agent"]) != "0"),
     })
     for col in ("Country", "Agent"):
         value = str(row[col])
         row[col] = value if value in ref["kept"][col] else "Other"
+    return row
 
+
+def regression_raw_frame(booking: dict, feature_names, ref: dict) -> pd.DataFrame:
+    """Raw booking -> the train.csv columns a main.py Linear / Random Forest pipeline was fitted on.
+    The pipeline does its own encoding, so the values stay as they are in train.csv."""
+    row = _regression_row(booking, ref)
+    return pd.DataFrame([{c: row[c] for c in feature_names}])
+
+
+def regression_frame(booking: dict, feature_names, ref: dict) -> pd.DataFrame:
+    """Raw booking -> the 25 engineered columns of the XGBoost regressor, with the training categories."""
+    row = _regression_row(booking, ref)
     frame = pd.DataFrame([{c: row[c] for c in feature_names}])
     for col in REG_CATEGORICAL:
         cats = ref["categories"][col]
