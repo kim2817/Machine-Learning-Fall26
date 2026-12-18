@@ -1,0 +1,42 @@
+{
+  "note": "Copied from the notebook outputs. CV = expanding time-based folds on the training months; the test set (latest months) was not used for tuning.",
+  "LinearRegression": {
+    "search_method": "Grid search over Ridge alpha",
+    "optimization_metric": "mean CV MAE (EUR)",
+    "search_space": {"alpha": [0.01, 0.1, 1, 10, 100, 1000]},
+    "best_params": {"model": "Ridge", "alpha": 10},
+    "best_cv_mae": 16.340,
+    "search_time": "1.0 s"
+  },
+  "RandomForest": {
+    "search_method": "RandomizedSearchCV, 30 of 600 combinations",
+    "optimization_metric": "mean CV MAE (EUR)",
+    "search_space": {
+      "n_estimators": [100, 200, 300, 500],
+      "max_depth": [null, 10, 15, 20, 30],
+      "min_samples_leaf": [1, 2, 5, 10, 20, 50],
+      "max_features": [0.2, 0.3, 0.5, 0.7, 1.0]
+    },
+    "best_params": {"n_estimators": 300, "max_depth": 10, "min_samples_leaf": 1, "max_features": 0.3},
+    "best_cv_mae": 17.169,
+    "search_time": "2.3 min"
+  },
+  "XGBoost": {
+    "search_method": "Optuna TPE, 50 trials (trial 0 = baseline settings); trees per trial chosen by early stopping on the last training month",
+    "optimization_metric": "mean CV MAE (EUR) on the 5 shared time folds (Data/cv_folds.json)",
+    "fixed_params": {"objective": "reg:gamma", "tree_method": "hist", "enable_categorical": true, "random_state": 1738},
+    "search_space": {
+      "learning_rate": "0.02 - 0.2 (log)",
+      "max_depth": "2 - 12",
+      "min_child_weight": "1 - 30 (log)",
+      "subsample": "0.5 - 1.0",
+      "colsample_bytree": "0.4 - 1.0",
+      "reg_lambda": "0.01 - 500 (log)"
+    },
+    "best_params": {
+      "learning_rate": 0.1765, "max_depth": 5, "min_child_weight": 26.12, "subsample": 0.9932,
+      "colsample_bytree": 0.5243, "reg_lambda": 80.77, "n_estimators": 279
+    },
+    "best_cv_mae": 13.717
+  }
+}

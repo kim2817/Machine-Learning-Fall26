@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import streamlit as st
 from sklearn.metrics import davies_bouldin_score, silhouette_score
@@ -5,47 +6,94 @@ from sklearn.metrics import davies_bouldin_score, silhouette_score
 import config
 from utils import load_csv, load_model, show_figures
 
+st.set_page_config(page_title="Clustering", layout="wide")
 st.title("Clustering")
+st.write("Unsupervised booking segments. The models only see the scaled clustering features below; "
+         "IsCanceled is never an input and is shown afterwards only to describe the clusters.")
 
-algo = st.radio("Algorithm", config.CLU_ALGOS, horizontal=True)
+algo = st.radio("Algorithm", config.CLU_ALGOS, horizontal=True, format_func=config.CLU_NAMES.get)
 folder = config.ROOT / "Clustering" / algo
 X = load_csv(config.CLU_DATA)
 
 
 def model_input(model):
+    """GMM / DBSCAN / HDBSCAN were fitted on a PCA projection saved next to them."""
     for pca_path in folder.glob("model/*pca*.joblib"):
         pca = load_model(pca_path)
         if pca.n_components_ == model.n_features_in_:
-            return pca.transform(X)
+            return pca.transform(X.values)   # PCA was fitted on a plain array
     return X.values
+
+
+@st.cache_data
+def full_labels(algo, version):
+    """Cluster of every booking. Agglomerative was fitted on a 10k sample and extended with a nearest-centroid assigner."""
+    if algo == "agglo":
+        return load_model(folder / f"model/agglo_{version}_assigner.joblib").predict(X.values)
+    model = load_model(folder / f"model/{algo}_{version}.joblib")
+    return model.labels_ if hasattr(model, "labels_") else model.predict(model_input(model))
 
 
 @st.cache_data
 def evaluate(algo, version):
     model = load_model(folder / f"model/{algo}_{version}.joblib")
-    Z = model_input(model)
-    labels = model.labels_ if hasattr(model, "labels_") else model.predict(Z)
-    keep = labels != -1  # drop DBSCAN/HDBSCAN noise
-    n = min(10_000, keep.sum())
-    scores = {
-        "clusters": len(set(labels[keep])),
-        "noise %": round(100 * (1 - keep.mean()), 1),
-        "silhouette (10k sample)": round(silhouette_score(Z[keep], labels[keep], sample_size=n, random_state=42), 3),
-        "Davies-Bouldin": round(davies_bouldin_score(Z[keep], labels[keep]), 3),
-    }
-    return scores, pd.Series(labels).value_counts().sort_index()
+    if algo == "agglo":   # score on the sample it was fitted on
+        idx = np.load(folder / "model/agglo_sample_idx.npy")
+        Z, labels = X.values[idx], model.labels_
+    else:
+        Z, labels = model_input(model), full_labels(algo, version)
+    keep = labels != -1   # DBSCAN / HDBSCAN noise
+    n_clusters = len(set(labels[keep]))
+    scores = {"clusters": n_clusters, "noise %": round(100 * (1 - keep.mean()), 1),
+              "silhouette (≤10k sample)": np.nan, "Davies-Bouldin": np.nan}
+    if n_clusters >= 2:
+        n = min(10_000, keep.sum())
+        scores["silhouette (≤10k sample)"] = round(silhouette_score(Z[keep], labels[keep], sample_size=n, random_state=42), 3)
+        scores["Davies-Bouldin"] = round(davies_bouldin_score(Z[keep], labels[keep]), 3)
+    return scores
 
 
 st.subheader("Baseline vs tuned")
 with st.spinner("Scoring saved models..."):
-    results = {v: evaluate(algo, v) for v in ["baseline", "tuned"]}
-st.dataframe(pd.DataFrame({v: r[0] for v, r in results.items()}).T.astype({"clusters": int}))
+    table = pd.DataFrame({v: evaluate(algo, v) for v in ["baseline", "tuned"]}).T
+st.dataframe(table.astype({"clusters": int}), width="stretch")
+st.caption("Silhouette: higher is better (−1 to 1). Davies–Bouldin: lower is better. Noise points are excluded.")
 
-if results["tuned"][0]["clusters"] <= 20:
-    st.write("Tuned cluster sizes (-1 = noise)")
-    sizes = results["tuned"][1]
-    sizes.index = sizes.index.astype(str)
-    st.bar_chart(sizes)
+st.subheader("Cluster profiles (tuned, original units)")
+labels = full_labels(algo, "tuned")
+n_clusters = len(set(labels) - {-1})
+if n_clusters > 20:
+    st.info(f"{n_clusters} clusters: too many for a profile table.")
+else:
+    raw = load_csv(config.CLU_PROFILE_DATA)
+    profile = raw.assign(Cluster=labels).groupby("Cluster").agg(
+        Bookings=("LeadTime", "size"),
+        LeadTime=("LeadTime", "median"),
+        ADR=("ADR", "median"),
+        Nights=("TotalNights", "median"),
+        Guests=("TotalGuests", "mean"),
+        SpecialRequests=("TotalOfSpecialRequests", "mean"),
+        RepeatedGuest=("IsRepeatedGuest", "mean"),
+        TopSegment=("MarketSegment", lambda s: s.value_counts().index[0]),
+        CancelRate=("IsCanceled", "mean"),
+    )
+    profile.insert(1, "Share", profile["Bookings"] / profile["Bookings"].sum())
+    profile.index = profile.index.map(lambda c: "noise" if c == -1 else str(c))
+    st.dataframe(profile, width="stretch", column_config={
+        "Share": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1),
+        "LeadTime": st.column_config.NumberColumn("Lead time (median days)", format="%.0f"),
+        "ADR": st.column_config.NumberColumn("ADR (median €)", format="%.2f"),
+        "Nights": st.column_config.NumberColumn("Nights (median)", format="%.0f"),
+        "Guests": st.column_config.NumberColumn("Guests (mean)", format="%.2f"),
+        "SpecialRequests": st.column_config.NumberColumn("Special requests (mean)", format="%.2f"),
+        "RepeatedGuest": st.column_config.NumberColumn("Repeated guests", format="percent"),
+        "CancelRate": st.column_config.NumberColumn("Cancel rate (not an input)", format="percent"),
+    })
 
-st.subheader("Figures (tuned)")
-show_figures(folder / "figs/tuned")
+st.subheader("Figures")
+versions = [p.name for p in sorted((folder / "figs").iterdir()) if p.is_dir()] if (folder / "figs").exists() else []
+if versions:
+    version = st.radio("Figures of", versions, index=len(versions) - 1, horizontal=True)
+    show_figures(folder / "figs" / version)
+else:
+    st.caption("No figures saved for this algorithm.")

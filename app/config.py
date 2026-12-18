@@ -8,23 +8,59 @@ EDA_FIGS = ROOT / "figures"
 
 # classification
 CLF_DATA = ROOT / "Classifier/H2_Cleaned_classification.csv"
-CLF_MODELS = ROOT / "Classifier/Model"
-CLF_RESULTS = ROOT / "Classifier/Results"
-CLF_IMAGES = ROOT / "Classifier/Images"
-CLF_FAMILIES = ["LogReg", "XGBoost", "MLP"]
+# family -> file prefix used in <results>/<family>/<prefix>_comparison.csv etc.
+CLF_FAMILIES = {"LogReg": "logreg", "RandomForest": "rf", "XGBoost": "xgboost", "MLP": "mlp"}
 
-DEPLOYED_CLASSIFIER = CLF_MODELS / "XGBoost/xgboost_tuned.joblib"
+# where each kind of output lives: (written by `python main.py train`, older notebook runs)
+CLF_DIRS = {
+    "models": (ROOT / "artifacts/classification", ROOT / "Classifier/Model"),
+    "results": (ROOT / "outputs/tables/classification", ROOT / "Classifier/Results"),
+    "images": (ROOT / "outputs/figures/classification", ROOT / "Classifier/Images"),
+}
 
-# regression 
-REG_MODELS = ROOT / "Regression/Model"
+
+def clf_trained_by_script(family):
+    """True once main.py has finished training this family (its comparison table is written last)."""
+    prefix = CLF_FAMILIES[family]
+    new_results = CLF_DIRS["results"][0] / family / f"{prefix}_comparison.csv"
+    new_model = CLF_DIRS["models"][0] / family / f"{prefix}_tuned.joblib"
+    return new_results.exists() and new_model.exists()
+
+
+def clf_dir(kind, family):
+    """Folder of one model family: the main.py run if there is one, else the notebook run."""
+    new, old = CLF_DIRS[kind]
+    return (new if clf_trained_by_script(family) else old) / family
+
+
+def clf_schema():
+    new = CLF_DIRS["models"][0] / "feature_schema.json"
+    return new if new.exists() else CLF_DIRS["results"][1] / "MLP/feature_schema.json"
+
+
+DEPLOYED_CLASSIFIER_FAMILY = "XGBoost"
+DEPLOYED_CLASSIFIER_NAME = "XGBoost (Tuned)"
+
+
+def deployed_classifier():
+    return clf_dir("models", DEPLOYED_CLASSIFIER_FAMILY) / "xgboost_tuned.joblib"
+
+CLF_SELECTION_RULE = ("highest mean 5-fold CV accuracy on the training set, the same metric the tuning optimized "
+                      "(the test set was not used to choose)")
+
+# regression
+REG_DATA = ROOT / "Regression/Data"
+REG_TRAIN_CSV = REG_DATA / "train.csv"
+REG_CATEGORIES = REG_DATA / "regression_categories.json"
 REG_RESULTS = ROOT / "Regression/Results"
-DEPLOYED_REGRESSOR = None  
+DEPLOYED_REGRESSOR = ROOT / "Regression/XGBoost/tuned.joblib"
+DEPLOYED_REGRESSOR_NAME = "XGBoost (Tuned)"
+REG_SELECTION_RULE = "lowest mean CV MAE on the time-based validation folds (the test set was not used to choose)"
 
 # clustering
-CLU_DATA = ROOT / "Clustering/data/H2_Cleaned_clustering.csv"
-CLU_ALGOS = ["kmeans", "gmm", "dbscan", "hdbscan"]
-
-# training scripts
-TRAIN_SCRIPTS = {
-    "Classification - MLP": "Classifier/Model_Code/train_mlp.py",
-}
+CLU_DATA = ROOT / "Clustering/data/H2_Cleaned_clustering.csv"     # scaled model input
+CLU_PROFILE_DATA = ROOT / "Clustering/data/H2_notdropped.csv"     # same rows, original units
+CLU_FIGS = ROOT / "Clustering/figs/preprocessing"
+CLU_ALGOS = ["kmeans", "agglo", "gmm", "dbscan", "hdbscan"]
+CLU_NAMES = {"kmeans": "K-Means", "agglo": "Agglomerative", "gmm": "Gaussian Mixture",
+             "dbscan": "DBSCAN", "hdbscan": "HDBSCAN"}

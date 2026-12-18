@@ -1,0 +1,14 @@
+# Shared settings for the training scripts in src/ (paths are relative to the project root).
+random_state: 42
+
+paths:
+  classification_data: Classifier/H2_Cleaned_classification.csv
+  artifacts: artifacts        # fitted pipelines (.joblib), not part of the submitted ZIP
+  tables: outputs/tables      # comparison tables, CV results, best configurations
+  figures: outputs/figures    # confusion matrices, ROC / PR curves, PCA / LDA plots
+
+classification:
+  target: IsCanceled
+  test_size: 0.2
+  cv_folds: 5
+  xgboost_device: cpu         # set to cuda to train XGBoost on a GPU
