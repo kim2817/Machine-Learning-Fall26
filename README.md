@@ -25,6 +25,12 @@ python main.py train --task classification --model all       # logreg, random_fo
 python main.py train --task classification --model xgboost   # a single model family
 ```
 
-Each run saves the fitted pipelines to `artifacts/classification/<model>/`, the comparison tables,
+Saved models live under `artifacts/` (not committed, not in the ZIP):
+
+- `artifacts/pretrained/` - copies of the models saved by the notebooks. Rebuild with
+  `python main.py collect-pretrained` (the app also does this on first start if the folder is missing).
+- `artifacts/trained/` - models trained with `main.py train` or the app's **Train** page.
+
+Each training run saves the fitted pipelines to `artifacts/trained/classification/<model>/`, the comparison tables,
 CV results and best configurations to `outputs/tables/classification/<model>/`, and the figures to
 `outputs/figures/classification/<model>/`.

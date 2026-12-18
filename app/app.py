@@ -20,7 +20,7 @@ left, right = st.columns(2)
 with left:
     st.subheader("Classification: IsCanceled")
     clf = classification_results().set_index("Model").loc[config.DEPLOYED_CLASSIFIER_NAME]
-    st.markdown(f"**{config.DEPLOYED_CLASSIFIER_NAME}** ({clf['Source']} run)  \n"
+    st.markdown(f"**{config.DEPLOYED_CLASSIFIER_NAME}** ({clf['Source']})  \n"
                 f"Selection rule: {config.CLF_SELECTION_RULE}.")
     a, b, c, d = st.columns(4)
     a.metric("CV accuracy", f"{mean_of(clf['CV Accuracy']):.3f}")
@@ -55,5 +55,5 @@ table = artifact_table()
 
 missing = table[~table["Found"]]
 if len(missing):
-    st.error(f"{len(missing)} artifact(s) missing. Re-run the training notebooks/scripts to regenerate them.")
+    st.error(f"{len(missing)} artifact(s) missing. Run `python main.py collect-pretrained` (notebook models) or retrain on the Train page.")
 st.dataframe(table, hide_index=True, width="stretch")

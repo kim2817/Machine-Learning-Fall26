@@ -12,13 +12,14 @@ st.write("Unsupervised booking segments. The models only see the scaled clusteri
          "IsCanceled is never an input and is shown afterwards only to describe the clusters.")
 
 algo = st.radio("Algorithm", config.CLU_ALGOS, horizontal=True, format_func=config.CLU_NAMES.get)
-folder = config.ROOT / "Clustering" / algo
+folder = config.ROOT / "Clustering" / algo      # figures
+models = config.CLU_MODELS / algo                # saved models (artifacts/pretrained/clustering)
 X = load_csv(config.CLU_DATA)
 
 
 def model_input(model):
     """GMM / DBSCAN / HDBSCAN were fitted on a PCA projection saved next to them."""
-    for pca_path in folder.glob("model/*pca*.joblib"):
+    for pca_path in models.glob("*pca*.joblib"):
         pca = load_model(pca_path)
         if pca.n_components_ == model.n_features_in_:
             return pca.transform(X.values)   # PCA was fitted on a plain array
@@ -29,16 +30,16 @@ def model_input(model):
 def full_labels(algo, version):
     """Cluster of every booking. Agglomerative was fitted on a 10k sample and extended with a nearest-centroid assigner."""
     if algo == "agglo":
-        return load_model(folder / f"model/agglo_{version}_assigner.joblib").predict(X.values)
-    model = load_model(folder / f"model/{algo}_{version}.joblib")
+        return load_model(models / f"agglo_{version}_assigner.joblib").predict(X.values)
+    model = load_model(models / f"{algo}_{version}.joblib")
     return model.labels_ if hasattr(model, "labels_") else model.predict(model_input(model))
 
 
 @st.cache_data
 def evaluate(algo, version):
-    model = load_model(folder / f"model/{algo}_{version}.joblib")
+    model = load_model(models / f"{algo}_{version}.joblib")
     if algo == "agglo":   # score on the sample it was fitted on
-        idx = np.load(folder / "model/agglo_sample_idx.npy")
+        idx = np.load(models / "agglo_sample_idx.npy")
         Z, labels = X.values[idx], model.labels_
     else:
         Z, labels = model_input(model), full_labels(algo, version)

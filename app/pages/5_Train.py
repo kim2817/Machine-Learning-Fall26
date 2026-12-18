@@ -29,8 +29,8 @@ model = right.selectbox("Model", ["all"] + models, disabled=running,
 
 st.caption(
     f"Settings from config.yaml (seed, split, CV folds, XGBoost device). Output: "
-    f"`artifacts/{task}/<family>`, `outputs/tables/{task}/<family>`, `outputs/figures/{task}/<family>`. "
-    "Existing files there are replaced; the notebook results in Classifier/ are never touched.")
+    f"`artifacts/trained/{task}/<family>`, `outputs/tables/{task}/<family>`, `outputs/figures/{task}/<family>`. "
+    "Existing files there are replaced; the pretrained models in artifacts/pretrained are never touched.")
 if st.button("Start training", type="primary", disabled=running):
     jobs.start(task, model)
     st.rerun()
@@ -76,7 +76,7 @@ if status and status["state"] in ("finished", "stopped") and status["task"] == "
     st.subheader("New results")
     trained = [FAMILY_OF[m] for m in (list(jobs.TASKS["classification"]) if status["model"] == "all" else [status["model"]])]
     results = classification_results()
-    new = results[results["Family"].isin(trained) & (results["Source"] == "main.py")]
+    new = results[results["Family"].isin(trained) & (results["Source"] == "trained in app")]
     if len(new):
         cols = ["Model", "CV Accuracy", "CV F1", "Test Acc", "Test F1", "Test ROC-AUC", "Train Time (s)", "CV Fit Time (s)"]
         st.dataframe(new[[c for c in cols if c in new]], hide_index=True, width="stretch")
@@ -85,7 +85,7 @@ if status and status["state"] in ("finished", "stopped") and status["task"] == "
 st.subheader("Results the app is using")
 st.dataframe(pd.DataFrame([{
     "Family": family,
-    "Source": "main.py run" if config.clf_trained_by_script(family) else "notebook run",
+    "Source": "trained in app" if config.clf_trained_by_script(family) else "pretrained",
     "Models": config.clf_dir("models", family).relative_to(config.ROOT).as_posix(),
     "Tables": config.clf_dir("results", family).relative_to(config.ROOT).as_posix(),
 } for family in config.CLF_FAMILIES]), hide_index=True, width="stretch")
