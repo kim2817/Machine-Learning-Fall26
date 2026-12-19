@@ -8,8 +8,6 @@ from utils import load_csv, load_model, show_figures
 
 st.set_page_config(page_title="Clustering", layout="wide")
 st.title("Clustering")
-st.write("Unsupervised booking segments. The models only see the scaled clustering features below; "
-         "IsCanceled is never an input and is shown afterwards only to describe the clusters.")
 
 algo = st.radio("Algorithm", config.CLU_ALGOS, horizontal=True, format_func=config.CLU_NAMES.get)
 fig_root = config.clu_dir("figures", algo)      # <fig_root>/baseline, <fig_root>/tuned
@@ -60,7 +58,6 @@ st.subheader("Baseline vs tuned")
 with st.spinner("Scoring saved models..."):
     table = pd.DataFrame({v: evaluate(algo, v, source) for v in ["baseline", "tuned"]}).T
 st.dataframe(table.astype({"clusters": int}), width="stretch")
-st.caption("Silhouette: higher is better (−1 to 1). Davies–Bouldin: lower is better. Noise points are excluded.")
 
 st.subheader("Cluster profiles (tuned, original units)")
 labels = full_labels(algo, "tuned", source)
@@ -99,4 +96,4 @@ if versions:
     version = st.radio("Figures of", versions, index=len(versions) - 1, horizontal=True)
     show_figures(fig_root / version)
 else:
-    st.caption("No figures saved for this algorithm.")
+    st.write("No figures saved for this algorithm.")

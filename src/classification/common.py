@@ -17,6 +17,8 @@ and their results are comparable.
 import json
 import re
 import time
+from datetime import datetime
+from pathlib import Path
 
 import joblib
 import matplotlib.pyplot as plt
@@ -249,45 +251,97 @@ def save_feature_schema(X, categorical):
         json.dump(schema, f, indent=2)
 
 
-def save_results(prefix, title, dirs, results_log, fitted_models, X_test, y_test, searches, best_config,
-                 model_files, compress=0):
-    """Everything a model run saves: comparison table, search results, best configuration,
-    fitted pipelines, and ROC / PR curves (baseline alone, then every model together).
+def chosen(model_files, variants=None):
+    """Names of the models to train this run. variants: file stems such as ["mlp_tuned", "mlp_tuned_pca"];
+    None trains every model of the family."""
+    if variants is None:
+        return list(model_files)
+    stems = {Path(f).stem: name for name, f in model_files.items()}
+    unknown = [v for v in variants if v not in stems]
+    if unknown:
+        raise ValueError(f"unknown models {unknown}; choose from {', '.join(stems)}")
+    return [name for name in model_files if Path(model_files[name]).stem in variants]
 
-    searches: {"name": fitted search}, model_files: {"model name in results_log": "file.joblib"}.
+
+def search_info(search, search_name, search_method, search_space):
+    """What the best-configuration file records about one tuned model's search."""
+    return {"search": search_name, "search_method": search_method, "search_space": search_space,
+            "best_params": best_params_of(search), "best_cv_accuracy": float(search.best_score_)}
+
+
+def direct_info(params):
+    """What the best-configuration file records about a model trained on hyperparameters given directly (no search)."""
+    return {"search_method": "none: hyperparameters set directly", "best_params": {k: to_builtin(v) for k, v in params.items()}}
+
+
+def save_results(prefix, title, dirs, results_log, fitted_models, X_test, y_test, searches, models_info,
+                 model_files, compress=0):
+    """Save what this run trained and merge it with earlier runs of the same family, so training one model
+    replaces only that model's row, configuration, search results and file.
+
+    Writes the comparison table, every search's cv results, the best configuration (one entry per model),
+    the fitted pipelines and ROC / PR curves.
+    searches: {"search name": fitted search}; models_info: {"model name": settings} for the models trained now;
+    model_files: {"model name": "file.joblib"} for every model of the family.
     """
     results_dir, model_dir, image_dir = dirs
-    summary = pd.DataFrame(results_log)
-    print(summary.to_string(index=False))
-    summary.to_csv(results_dir / f"{prefix}_comparison.csv", index=False)
+    order = list(model_files)
+    trained = [name for name in order if name in fitted_models]
+    stamp = datetime.now().isoformat(timespec="seconds")
 
-    cv_results = []
+    for name in trained:
+        joblib.dump(fitted_models[name], model_dir / model_files[name], compress=compress)
+
+    cv_path = results_dir / f"{prefix}_cv_results.csv"
+    frames = [pd.read_csv(cv_path)] if cv_path.exists() else []
+    if frames and searches:
+        frames[0] = frames[0][~frames[0]["Search"].isin(list(searches))]
     for name, search in searches.items():   # every combination tried in each search
         frame = pd.DataFrame(search.cv_results_)
         frame.insert(0, "Search", name)
-        cv_results.append(frame)
-    if cv_results:
-        pd.concat(cv_results, ignore_index=True, sort=False).to_csv(results_dir / f"{prefix}_cv_results.csv", index=False)
+        frames.append(frame)
+    if frames:
+        pd.concat(frames, ignore_index=True, sort=False).to_csv(cv_path, index=False)
 
-    # cost of each search: fit time summed over every candidate and fold, plus the final refit
-    search_time = {name: {"candidates": len(search.cv_results_["params"]),
-                          "total_fit_time_s": round(float(np.sum(search.cv_results_["mean_fit_time"])) * CV_FOLDS, 1),
-                          "refit_time_s": round(float(getattr(search, "refit_time_", float("nan"))), 2)}
-                   for name, search in searches.items()}
-
-    with (results_dir / f"{prefix}_best_config.json").open("w", encoding="utf-8") as f:
-        json.dump({"random_state": RANDOM_STATE, "cv": f"{CV_FOLDS}-fold StratifiedKFold", **best_config,
-                   "search_time": search_time},
+    config_path = results_dir / f"{prefix}_best_config.json"
+    models = {}
+    if config_path.exists():
+        with config_path.open(encoding="utf-8") as f:
+            models = json.load(f).get("models", {})
+    for name in trained:
+        info = {"trained_at": stamp, **models_info.get(name, {})}
+        search = searches.get(info.get("search"))
+        if search is not None:   # cost: fit time summed over every candidate and fold, plus the final refit
+            info["search_time"] = {"candidates": len(search.cv_results_["params"]),
+                                   "total_fit_time_s": round(float(np.sum(search.cv_results_["mean_fit_time"])) * CV_FOLDS, 1),
+                                   "refit_time_s": round(float(getattr(search, "refit_time_", float("nan"))), 2)}
+        models[name] = info
+    with config_path.open("w", encoding="utf-8") as f:
+        json.dump({"random_state": RANDOM_STATE, "cv": f"{CV_FOLDS}-fold StratifiedKFold",
+                   "optimization_metric": "accuracy",
+                   "models": {name: models[name] for name in sorted(models, key=lambda n: order.index(n) if n in order else len(order))}},
                   f, indent=2, default=lambda v: to_builtin(v) if isinstance(v, np.generic) else str(v))
 
-    for model_name, filename in model_files.items():
-        joblib.dump(fitted_models[model_name], model_dir / filename, compress=compress)
+    baseline_name = order[0]
+    if baseline_name in fitted_models:
+        plot_roc_pr({"Classifier": fitted_models[baseline_name]}, X_test, y_test, f"{title} Baseline",
+                    image_dir / f"{prefix}_roc_pr_curves_base.png")
+    every = {name: fitted_models[name] if name in fitted_models else joblib.load(model_dir / model_files[name])
+             for name in order if name in fitted_models or (model_dir / model_files[name]).exists()}
+    plot_roc_pr(every, X_test, y_test, title, image_dir / f"{prefix}_roc_pr_comparison.png")
 
-    baseline_name = next(iter(model_files))
-    plot_roc_pr({"Classifier": fitted_models[baseline_name]}, X_test, y_test, f"{title} Baseline",
-                image_dir / f"{prefix}_roc_pr_curves_base.png")
-    plot_roc_pr(fitted_models, X_test, y_test, title, image_dir / f"{prefix}_roc_pr_comparison.png")
+    # the comparison table is written last: the app treats a model as trained once its row is there
+    summary = pd.DataFrame(results_log)
+    table_path = results_dir / f"{prefix}_comparison.csv"
+    if table_path.exists():
+        old = pd.read_csv(table_path)
+        summary = pd.concat([old[~old["Model"].isin(summary["Model"])], summary], ignore_index=True)
+    summary = summary.sort_values("Model", key=lambda s: s.map(lambda m: order.index(m) if m in order else len(order)),
+                                  kind="stable").reset_index(drop=True)
+    summary.to_csv(table_path, index=False)
+    print(summary.to_string(index=False))
 
+    print(f"Trained this run: {', '.join(trained)}")
     print(f"Saved {title} results to: {results_dir}")
     print(f"Saved {title} models to: {model_dir}")
     print(f"Saved {title} figures to: {image_dir}")

@@ -6,12 +6,11 @@ import streamlit as st
 import config
 from forms import booking_form
 from inference import classification_frame
-from utils import (all_classification_models, classification_results, load_csv, load_json, load_model, mean_of,
-                   show_figures)
+from utils import (all_classification_models, classification_configs, classification_results, load_csv, load_json,
+                   load_model, mean_of, show_figures)
 
 st.set_page_config(page_title="Classification", layout="wide")
 st.title("Classification: IsCanceled")
-st.caption(f"Deployed model: **{config.DEPLOYED_CLASSIFIER_NAME}**, chosen by {config.CLF_SELECTION_RULE}.")
 
 results = classification_results()
 predict_tab, compare_tab, tuning_tab, dimred_tab, figures_tab = st.tabs(
@@ -56,10 +55,6 @@ with predict_tab:
 
 # ---------- comparison ----------
 with compare_tab:
-    st.write("Every model family, baseline and tuned. CV = 5-fold stratified CV on the training set; "
-             "Test = the held-out 20% test set, evaluated once.")
-    st.write(f"**Deployed** = the model the app predicts with by default ({config.CLF_SELECTION_RULE}). "
-             "Every other model is still saved and can be picked in the Predict tab.")
     view = results.drop(columns="Family").copy()
     view.insert(1, "Role", view["Model"].map(lambda m: "★ Deployed" if m == config.DEPLOYED_CLASSIFIER_NAME else ""))
     st.dataframe(view, hide_index=True, width="stretch", height=35 * (len(view) + 1) + 3,
@@ -87,58 +82,73 @@ with compare_tab:
 with tuning_tab:
     family = st.radio("Model family", list(config.CLF_FAMILIES), horizontal=True, key="tune_family")
     prefix = config.CLF_FAMILIES[family]
-    best = load_json(config.clf_dir("results", family) / f"{prefix}_best_config.json")
+    configs = classification_configs(family)
+    tuned = [name for name, info in configs.items() if "best_params" in info]
+    name = st.radio("Model", tuned, horizontal=True, key="tune_model")
+    info = configs[name]
+    best_cv = {k: v for k, v in info.items() if k.startswith("best_cv")}
     a, b = st.columns(2)
-    a.markdown(f"**Search:** {best.get('search_method', '-')}  \n"
-               f"**Optimization metric:** {best.get('optimization_metric', '-')}  \n"
-               f"**Random state:** {best.get('random_state', '-')}")
-    best_params = best.get("best_params") or next(
-        (m["best_params"] for m in best.get("models", {}).values() if "best_params" in m), {})
+    a.markdown(f"**Source:** {info['Source']}" + (f" ({info['trained_at'].replace('T', ' ')})" if "trained_at" in info else "") + "  \n"
+               f"**Search:** {info.get('search_method') or '-'}  \n"
+               f"**Optimization metric:** {info['optimization_metric']}  \n"
+               + "  \n".join(f"**{k.replace('_', ' ').capitalize()}:** {v:.4f}" for k, v in best_cv.items()))
     b.markdown("**Best configuration**")
-    b.json(best_params)
-    if "search_space" in best:
+    b.json(info["best_params"])
+    extra = {k: v for k, v in info.items() if k in ("best_threshold", "pca_n_components", "lda_n_components")}
+    if extra:
+        b.json(extra)
+    if "search_space" in info:
         st.markdown("**Search space**")
-        st.json(best["search_space"], expanded=False)
-    if "models" in best:
-        with st.expander("Settings of every saved variant"):
-            st.json(best["models"])
-    if "search_time" in best:
+        st.json(info["search_space"], expanded=False)
+    if "search_time" in info:
         st.markdown("**Search cost** (fit time summed over all candidates and folds, and the final refit)")
-        st.dataframe(pd.DataFrame(best["search_time"]).T, width="stretch")
+        st.dataframe(pd.DataFrame([info["search_time"]]), hide_index=True, width="stretch")
 
-    cv_path = config.clf_dir("results", family) / f"{prefix}_cv_results.csv"
-    if cv_path.exists():
+    cv_path = info["results_dir"] / f"{prefix}_cv_results.csv"
+    if cv_path.exists() and (info.get("search") or info["Source"] == "pretrained"):   # none for hyperparameters set directly
         cv = load_csv(cv_path)
-        if "Search" not in cv:
-            cv.insert(0, "Search", f"{prefix}_tuned")
-        st.markdown("**Top 10 configurations per search (CV score)**")
-        keep = ["Search", "rank_test_score", "mean_test_score", "std_test_score", "mean_fit_time"] + \
-               [c for c in cv.columns if c.startswith("param_")]
-        top = cv.sort_values(["Search", "rank_test_score"]).groupby("Search").head(10)[keep]
-        st.dataframe(top.dropna(axis=1, how="all"), hide_index=True, width="stretch")
+        if "Search" in cv and info.get("search"):
+            cv = cv[cv["Search"] == info["search"]]
+        if len(cv):
+            st.markdown("**Top 10 configurations (CV score)**")
+            keep = ["rank_test_score", "mean_test_score", "std_test_score", "mean_fit_time"] + \
+                   [c for c in cv.columns if c.startswith("param_")]
+            top = cv.sort_values("rank_test_score").head(10)[keep]
+            st.dataframe(top.dropna(axis=1, how="all"), hide_index=True, width="stretch")
 
 # ---------- PCA / LDA ----------
 with dimred_tab:
-    st.write("Original features vs PCA vs LDA, all fitted inside the pipeline on the training folds only.")
     dimred = results[results["Family"].isin(["LogReg", "MLP"])]
-    st.dataframe(dimred[["Family", "Model", "CV Accuracy", "CV F1", "CV ROC-AUC", "Test Acc", "Test F1", "Test ROC-AUC"]],
-                 hide_index=True, width="stretch")
-    lr = load_json(config.clf_dir("results", "LogReg") / "logreg_best_config.json")["models"]
-    mlp = load_json(config.clf_dir("results", "MLP") / "mlp_best_config.json")["models"]
-    st.markdown(
-        f"- **PCA components kept:** Logistic Regression {lr['PCA + LR (Baseline)']['pca_n_components']} "
-        f"(share of variance), MLP {mlp['PCA + MLP (Tuned)']['pca_n_components']} components\n"
-        f"- **LDA components:** {lr['LDA + LR (Baseline)']['lda_n_components']} "
-        "(at most number of classes − 1 for a binary target)")
+    st.dataframe(dimred[["Family", "Model", "Source", "CV Accuracy", "CV F1", "CV ROC-AUC", "Test Acc", "Test F1",
+                         "Test ROC-AUC"]], hide_index=True, width="stretch")
+    lr, mlp = classification_configs("LogReg"), classification_configs("MLP")
+
+    def pca_kept(info):
+        """'35 components', '0.95 of the variance' or '24 components (0.9 of the variance)'."""
+        k, share = info.get("pca_n_components"), info.get("best_params", {}).get("reduce__n_components")
+        if isinstance(k, int):
+            return f"{k} components" + (f" ({share} of the variance)" if share is not None else "")
+        share = k if k is not None else share
+        return None if share is None else f"{share} of the variance"
+
+    lines = [f"- **{name}:** {kept}" for cfg in (lr, mlp) for name, info in cfg.items()
+             if name.startswith("PCA") and (kept := pca_kept(info))]
+    lines.append("- **LDA components:** 1 (at most number of classes − 1 for a binary target)")
+    st.markdown("\n".join(lines))
     a, b, c = st.columns(3)
     for col, (family, name) in zip((a, b, c), [("LogReg", "logreg_pca_explained_variance"),
                                                ("MLP", "mlp_pca_explained_variance"),
                                                ("LogReg", "logreg_lda_projection")]):
-        path = config.clf_dir("images", family) / f"{name}.png"
+        path = config.clf_path("images", family, f"{name}.png")
         if path.exists():
             col.image(str(path), caption=name.replace("_", " "))
 
 # ---------- figures ----------
 with figures_tab:
     family = st.radio("Model family", list(config.CLF_FAMILIES), horizontal=True, key="fig_family")
-    show_figures(config.clf_dir("images", family))
+    new, old = (root / family for root in config.CLF_DIRS["images"])
+    folder = old
+    if new.exists() and any(new.glob("*.png")):
+        folder = new if st.radio("Figures of", ["trained in app", "pretrained"], horizontal=True,
+                                 key="fig_source") == "trained in app" else old
+    show_figures(folder)
