@@ -1,0 +1,61 @@
+{
+  "random_state": 42,
+  "cv": "shared forward-chaining time folds (src/regression/preprocess.py FOLDS)",
+  "target": "ADR in euros",
+  "search_method": "RandomizedSearchCV, 30 of 600 combinations",
+  "optimization_metric": "mean CV MAE (EUR)",
+  "search_space": {
+    "n_estimators": [
+      100,
+      200,
+      300,
+      500
+    ],
+    "max_depth": [
+      null,
+      10,
+      15,
+      20,
+      30
+    ],
+    "min_samples_leaf": [
+      1,
+      2,
+      5,
+      10,
+      20,
+      50
+    ],
+    "max_features": [
+      0.2,
+      0.3,
+      0.5,
+      0.7,
+      1.0
+    ]
+  },
+  "best_params": {
+    "n_estimators": 300,
+    "min_samples_leaf": 2,
+    "max_features": 0.3,
+    "max_depth": null
+  },
+  "best_cv_mae": 15.233,
+  "models": {
+    "Random Forest (Baseline)": {
+      "regressor": "RandomForestRegressor",
+      "params": "sklearn defaults",
+      "dropped": [
+        "ArrivalDateYear"
+      ]
+    },
+    "Random Forest (Tuned)": {
+      "best_params": {
+        "n_estimators": 300,
+        "min_samples_leaf": 2,
+        "max_features": 0.3,
+        "max_depth": null
+      }
+    }
+  }
+}

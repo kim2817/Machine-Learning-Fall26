@@ -1,12 +1,11 @@
 """Shared setup for every regression model on ADR (Linear / Ridge, Random Forest, XGBoost).
 
-Converted from the Regression/ notebooks. The shared preprocessing (Regression/Preprocessing/preprocess.ipynb)
-already wrote everything learned from the training months to Regression/Data: the time-based split
-(train.csv / test.csv), the rare Country / Agent lists, the Box-Cox lambda and the CV folds.
-This module only reads those files, so every model uses the same data, folds and metrics:
+Converted from the Regression/ notebooks. The data (time-based split, rare Country / Agent lists, CV folds)
+comes from src/regression/preprocess.py, which starts from the raw DatasetML.csv, so every model uses
+the same data, folds and metrics:
 
-- every saved model predicts ADR in euros, so every metric is in €
-- CV = the shared forward-chaining folds (cv_folds.json); models are chosen by CV MAE only
+- ADR is in euros and every saved model predicts euros, so every metric is in €
+- CV = the shared forward-chaining folds (preprocess.FOLDS); models are chosen by CV MAE only
 - the test set (May - August 2017) is scored once per model, for the report
 
     from src.regression.common import (output_dirs, load_data, make_cv, make_evaluator, save_results)
@@ -24,19 +23,12 @@ import joblib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.special import boxcox, inv_boxcox
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import cross_validate
 
-from src.config import CONFIG, RANDOM_STATE, ROOT, artifacts_dir, figures_dir, tables_dir
+from src.config import CONFIG, RANDOM_STATE, artifacts_dir, figures_dir, tables_dir
 from src.evaluation.plots import save_fig
-
-TARGET = CONFIG["regression"]["target"]
-DATA_DIR = ROOT / CONFIG["paths"]["regression_data"]
-
-# ADR is stored Box-Cox transformed in train.csv / test.csv; lambda was fitted on the training months only
-with (DATA_DIR / "target_transform.json").open(encoding="utf-8") as f:
-    LAMBDA = json.load(f)["lambda"]
+from src.regression.preprocess import TARGET, build_split, make_cv, save_split   # make_cv (and CONFIG) are imported by the models
 
 # metrics reported in cross validation (sklearn maximizes scores, so errors are negative)
 SCORING = {
@@ -44,16 +36,6 @@ SCORING = {
     "RMSE": "neg_root_mean_squared_error",
     "R2": "r2",
 }
-
-
-def to_boxcox(y):
-    """euros -> Box-Cox scale (used by models that are fitted on the Box-Cox target)."""
-    return boxcox(y, LAMBDA)
-
-
-def to_euros(y):
-    """Box-Cox scale -> euros."""
-    return inv_boxcox(y, LAMBDA)
 
 
 def output_dirs(model_name):
@@ -65,33 +47,16 @@ def output_dirs(model_name):
 
 
 def load_data():
-    """The shared time-based split with ADR turned back into euros. Both parts stay sorted by arrival month."""
-    train = pd.read_csv(DATA_DIR / "train.csv", dtype={"Agent": str})   # agent IDs are labels, not numbers
-    test = pd.read_csv(DATA_DIR / "test.csv", dtype={"Agent": str})
+    """The shared time-based split from preprocess.py, ADR in euros. Both parts stay sorted by arrival month."""
+    train, test, categories = build_split()
+    save_split(train, test, categories)   # the app reads its category lists from these files
     X_train = train.drop(columns=[TARGET])
     X_test = test.drop(columns=[TARGET])
-    y_train = pd.Series(to_euros(train[TARGET]), name=TARGET)
-    y_test = pd.Series(to_euros(test[TARGET]), name=TARGET)
+    y_train = train[TARGET]
+    y_test = test[TARGET]
     print(f"train: {X_train.shape}, months {X_train['MonthIdx'].min()} to {X_train['MonthIdx'].max()} | "
           f"test: {X_test.shape}, months {X_test['MonthIdx'].min()} to {X_test['MonthIdx'].max()}")
     return X_train, X_test, y_train, y_test
-
-
-def make_cv(months):
-    """The shared forward-chaining folds as (training rows, validation rows) pairs.
-
-    Each fold trains on every month before its first validation month, so the model never sees the future.
-    months: MonthIdx of the training rows the model actually uses.
-    """
-    with (DATA_DIR / "cv_folds.json").open(encoding="utf-8") as f:
-        folds = json.load(f)   # [first, last] validation MonthIdx of each fold
-    t = np.asarray(months)
-    cv = []
-    for first, last in folds:
-        train_rows = np.where(t < first)[0]
-        val_rows = np.where((t >= first) & (t <= last))[0]
-        cv.append((train_rows, val_rows))
-    return cv
 
 
 def plot_predictions(name, y_true, y_pred, path):
@@ -204,8 +169,8 @@ def save_results(prefix, title, dirs, results_log, fitted_models, best_config, m
 
     config = {
         "random_state": RANDOM_STATE,
-        "cv": "shared forward-chaining time folds (Regression/Data/cv_folds.json)",
-        "target": f"{TARGET} in euros (stored Box-Cox, lambda = {LAMBDA:.4f})",
+        "cv": "shared forward-chaining time folds (src/regression/preprocess.py FOLDS)",
+        "target": f"{TARGET} in euros",
         **best_config,
     }
     with (results_dir / f"{prefix}_best_config.json").open("w", encoding="utf-8") as f:

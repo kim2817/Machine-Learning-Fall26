@@ -5,6 +5,7 @@
     python main.py train --task classification --model mlp --variants mlp_tuned,mlp_tuned_pca
     python main.py train --task classification --model random_forest --params my_search.json
     python main.py train --task regression --model xgboost
+    python main.py train --task clustering --model kmeans
     python main.py collect-pretrained
 
 Each training run trains every model of a family (baseline, tuned, PCA / LDA versions), or only the ones named
@@ -30,12 +31,19 @@ REGRESSION_MODELS = {
     "random_forest": "src.regression.random_forest",
     "xgboost": "src.regression.xgboost",
 }
-TASKS = {"classification": CLASSIFICATION_MODELS, "regression": REGRESSION_MODELS}
+CLUSTERING_MODELS = {
+    "kmeans": "src.clustering.kmeans",
+    "agglo": "src.clustering.agglo",
+    "gmm": "src.clustering.gmm",
+    "dbscan": "src.clustering.dbscan",
+    "hdbscan": "src.clustering.hdbscan",
+}
+TASKS = {"classification": CLASSIFICATION_MODELS, "regression": REGRESSION_MODELS, "clustering": CLUSTERING_MODELS}
 
 
 def variants_of(module):
     """Model name -> id (its file name without .joblib) of every model a training module can train."""
-    return {name: Path(file).stem for name, file in module.MODEL_FILES.items()}
+    return {name: Path(file).stem for name, file in getattr(module, "MODEL_FILES", {}).items()}
 
 
 def train(task, model, params=None, variants=None):
@@ -67,7 +75,8 @@ def train(task, model, params=None, variants=None):
             continue
         print(f"\n===== Training {task} / {name} =====")
         trained = [m for m, v in variants_of(module).items() if chosen is None or v in chosen]
-        print("Models: " + ", ".join(trained))
+        if trained:
+            print("Models: " + ", ".join(trained))
         family = dict(overrides.get(name, {}))
         fixed = {model: search_space.parse_fixed(texts) for model, texts in family.pop("fixed", {}).items()
                  if model in trained}
@@ -82,7 +91,7 @@ def train(task, model, params=None, variants=None):
         for setting in used:
             print(f"  {setting} = {settings[setting]}")
         start = time.perf_counter()
-        if task == "regression":   # the regression scripts always train every model of their family
+        if task != "classification":   # regression / clustering scripts always train every model of their family
             if chosen is not None or fixed:
                 raise SystemExit("--variants and fixed hyperparameters are only supported for classification")
             module.train()
@@ -99,7 +108,8 @@ def main():
     train_cmd.add_argument("--task", choices=list(TASKS), required=True)
     train_cmd.add_argument("--model", default="all",
                            help=f"classification: {', '.join(CLASSIFICATION_MODELS)}; "
-                                f"regression: {', '.join(REGRESSION_MODELS)}; or all (default)")
+                                f"regression: {', '.join(REGRESSION_MODELS)}; "
+                                f"clustering: {', '.join(CLUSTERING_MODELS)}; or all (default)")
     train_cmd.add_argument("--variants", help="comma-separated models to train, by saved file name "
                                               "(e.g. mlp_tuned,mlp_tuned_pca); default: every model of the family "
                                               "(classification only)")

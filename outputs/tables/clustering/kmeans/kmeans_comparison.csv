@@ -1,0 +1,4 @@
+,silhouette,davies_bouldin,calinski_harabasz,inertia,fit time (s)
+baseline,0.1893,1.5315,17804.8574,222562.7344,2.3995
+tuned,0.2398,1.4105,19737.3221,241909.4666,0.0324
+change,0.0505,-0.1211,1932.4648,19346.7322,-2.367

@@ -1,0 +1,34 @@
+{
+  "random_state": 42,
+  "silhouette sample": 10000,
+  "baseline": {
+    "n_clusters": 5,
+    "other": "sklearn defaults"
+  },
+  "search_space": {
+    "k": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "init": [
+      "k-means++",
+      "random"
+    ],
+    "n_init": 1
+  },
+  "best": {
+    "n_clusters": 4,
+    "init": "k-means++",
+    "n_init": 1
+  },
+  "search time (s)": 34.11706259998027
+}

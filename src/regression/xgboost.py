@@ -19,10 +19,11 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error
 from xgboost import XGBRegressor
 
-from src.regression.common import (CONFIG, RANDOM_STATE, load_data, make_cv, make_evaluator, output_dirs,
+from src.regression.common import (CONFIG, load_data, make_cv, make_evaluator, output_dirs,
                                    plot_feature_importance, save_results)
 
 NAME = "XGBoost"
+SEED = 1738   # same seed as Regression/XGBoost/baseline.ipynb and tuned.ipynb (not config.yaml's random_state)
 N_TRIALS = CONFIG["regression"]["xgboost_trials"]
 CATEGORICAL = ["Meal", "Country", "MarketSegment", "DistributionChannel", "IsRepeatedGuest", "ReservedRoomType",
                "DepositType", "CustomerType", "HasCompany", "Agent"]
@@ -33,7 +34,7 @@ FIXED_PARAMS = {
     "objective": "reg:gamma",   # on euros: predicts log(price), so features change the price by a percentage
     "tree_method": "hist",
     "enable_categorical": True,
-    "random_state": RANDOM_STATE,
+    "random_state": SEED,
 }
 BASELINE_PARAMS = {"n_estimators": 300, "learning_rate": 0.1, "max_depth": 6, "min_child_weight": 1,
                    "subsample": 0.8, "colsample_bytree": 0.8, "reg_lambda": 1}
@@ -132,7 +133,7 @@ def train():
     baseline = XGBRegressor(**FIXED_PARAMS, **BASELINE_PARAMS)
     evaluate_regressor("XGBoost (Baseline)", baseline, X_train, y_train, X_test, y_test, cv)
 
-    study = optuna.create_study(direction="minimize", sampler=optuna.samplers.TPESampler(seed=RANDOM_STATE))
+    study = optuna.create_study(direction="minimize", sampler=optuna.samplers.TPESampler(seed=SEED))
     # trial 0 = the baseline settings, so the best trial is at least as good as the baseline on CV MAE
     first_trial = {}
     for key, value in BASELINE_PARAMS.items():
@@ -156,6 +157,7 @@ def train():
                             image_dir / "xgboost_feature_importance.png")
 
     best_config = {
+        "random_state": SEED,   # replaces config.yaml's value in the saved file
         "search_method": f"Optuna TPE, {N_TRIALS} trials (trial 0 = baseline settings); "
                          "trees per trial chosen by early stopping on the last training month",
         "optimization_metric": "mean CV MAE (EUR) on the shared time folds",

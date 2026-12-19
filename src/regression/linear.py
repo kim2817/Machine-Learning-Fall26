@@ -11,10 +11,10 @@ from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, PowerTransformer, StandardScaler
 
 from src.regression.common import (best_params_of, load_data, make_cv, make_evaluator, output_dirs,
-                                   plot_feature_importance, save_results, to_boxcox, to_euros)
+                                   plot_feature_importance, save_results)
 
 NAME = "LinearRegression"
 NUMERIC = ["LeadTime", "Adults", "Children", "OnBooks", "MonthIdx"]
@@ -34,7 +34,9 @@ def make_model(regressor):
                               sparse_output=False), CATEGORICAL),
     ], verbose_feature_names_out=False)
     pipe = Pipeline([("prep", prep), ("model", regressor)])
-    return TransformedTargetRegressor(regressor=pipe, func=to_boxcox, inverse_func=to_euros)
+    # Box-Cox lambda is fitted on the rows passed to fit(): the training months, or each CV fold's training part
+    return TransformedTargetRegressor(regressor=pipe,
+                                      transformer=PowerTransformer(method="box-cox", standardize=False))
 
 
 def train():

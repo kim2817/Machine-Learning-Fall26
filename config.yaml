@@ -3,7 +3,7 @@ random_state: 42
 
 paths:
   classification_data: Classifier/H2_Cleaned_classification.csv
-  regression_data: Regression/Data   # train.csv, test.csv, cv_folds.json, target_transform.json (Regression/Preprocessing/preprocess.ipynb)
+  regression_data: src/regression/data   # train.csv, test.csv, cv_folds.json, regression_categories.json (src/regression/preprocess.py)
   artifacts: artifacts/trained  # pipelines fitted by main.py / the app's Train page (.joblib), not in the ZIP
                                 # (notebook models are copied to artifacts/pretrained by `main.py collect-pretrained`)
   tables: outputs/tables      # comparison tables, CV results, best configurations
