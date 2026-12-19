@@ -1,0 +1,17 @@
+{
+  "random_state": 42,
+  "cv": "5-fold StratifiedKFold",
+  "optimization_metric": "accuracy",
+  "models": {
+    "LR (Tuned)": {
+      "trained_at": "2026-12-19T02:11:33",
+      "search_method": "none: hyperparameters set directly",
+      "best_params": {
+        "clf__solver": "saga",
+        "clf__l1_ratio": 0.5,
+        "clf__C": 0.9,
+        "clf__class_weight": "balanced"
+      }
+    }
+  }
+}

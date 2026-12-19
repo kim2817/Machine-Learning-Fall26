@@ -39,18 +39,11 @@ CLF_DIRS = {
 }
 
 
-def clf_trained_by_script(family):
-    """True once main.py has finished training this family (its comparison table is written last)."""
-    prefix = CLF_FAMILIES[family]
-    new_results = CLF_DIRS["results"][0] / family / f"{prefix}_comparison.csv"
-    new_model = CLF_DIRS["models"][0] / family / f"{prefix}_tuned.joblib"
-    return new_results.exists() and new_model.exists()
-
-
-def clf_dir(kind, family):
-    """Folder of one model family: the app-trained run if there is one, else the pretrained (notebook) run."""
+def clf_path(kind, family, filename):
+    """One file of a model family: the app-trained version if that file was retrained, else the pretrained one."""
     new, old = CLF_DIRS[kind]
-    return (new if clf_trained_by_script(family) else old) / family
+    path = new / family / filename
+    return path if path.exists() else old / family / filename
 
 
 def clf_schema():
@@ -63,7 +56,7 @@ DEPLOYED_CLASSIFIER_NAME = "XGBoost (Tuned)"
 
 
 def deployed_classifier():
-    return clf_dir("models", DEPLOYED_CLASSIFIER_FAMILY) / "xgboost_tuned.joblib"
+    return clf_path("models", DEPLOYED_CLASSIFIER_FAMILY, "xgboost_tuned.joblib")
 
 
 CLF_SELECTION_RULE = ("highest mean 5-fold CV accuracy on the training set, the same metric the tuning optimized "

@@ -8,7 +8,6 @@ from utils import load_csv, load_json, load_model
 
 st.set_page_config(page_title="Regression", layout="wide")
 st.title("Regression: ADR")
-st.caption(f"Deployed model: **{config.DEPLOYED_REGRESSOR_NAME}**, chosen by {config.REG_SELECTION_RULE}.")
 
 results = load_csv(config.REG_RESULTS / "regression_comparison.csv")
 tuning = load_json(config.REG_RESULTS / "regression_tuning.json")
@@ -24,8 +23,6 @@ predict_tab, compare_tab, tuning_tab, importance_tab = st.tabs(
 
 # ---------- predict ----------
 with predict_tab:
-    st.write("The prediction point is the moment the booking is made: only fields known then are used "
-             "(no assigned room, booking changes, special requests or reservation status).")
     ref = reference()
     st.session_state.setdefault("onbooks_default", ref["onbooks_median"])
     booking = booking_form("reg_form", extras=("regression",))
@@ -50,9 +47,6 @@ with predict_tab:
 
 # ---------- comparison ----------
 with compare_tab:
-    st.write("CV = expanding time-based folds on the training months; Test = the most recent months "
-             "(time-based split, evaluated once). Lower MAE/RMSE and higher R² are better.")
-    st.write(f"**Deployed** = the model the app predicts with ({config.REG_SELECTION_RULE}).")
     view = results.drop(columns=["Family", "Version"]).copy()
     view.insert(1, "Role", view["Model"].map(lambda m: "★ Deployed" if m == config.DEPLOYED_REGRESSOR_NAME else ""))
     st.dataframe(view, hide_index=True, width="stretch", height=35 * (len(view) + 1) + 3,
@@ -77,7 +71,6 @@ with compare_tab:
 
 # ---------- tuning ----------
 with tuning_tab:
-    st.caption(tuning["note"])
     family = st.radio("Model family", [k for k in tuning if k != "note"], horizontal=True)
     info = tuning[family]
     a, b = st.columns(2)
