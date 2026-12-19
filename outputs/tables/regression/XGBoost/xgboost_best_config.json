@@ -1,5 +1,5 @@
 {
-  "random_state": 42,
+  "random_state": 1738,
   "cv": "shared forward-chaining time folds (src/regression/preprocess.py FOLDS)",
   "target": "ADR in euros",
   "search_method": "Optuna TPE, 50 trials (trial 0 = baseline settings); trees per trial chosen by early stopping on the last training month",
@@ -8,7 +8,7 @@
     "objective": "reg:gamma",
     "tree_method": "hist",
     "enable_categorical": true,
-    "random_state": 42
+    "random_state": 1738
   },
   "search_space": {
     "learning_rate": "0.02 - 0.2 (log)",
@@ -19,16 +19,16 @@
     "reg_lambda": "0.01 - 500 (log)"
   },
   "best_params": {
-    "learning_rate": 0.020155895257174598,
+    "learning_rate": 0.19450438607936374,
     "max_depth": 4,
-    "min_child_weight": 15.476839796287695,
-    "subsample": 0.8183172583541676,
-    "colsample_bytree": 0.36210106930714847,
-    "reg_lambda": 154.2403020204822,
-    "n_estimators": 1850
+    "min_child_weight": 3.2279877058375415,
+    "subsample": 0.8899715979904894,
+    "colsample_bytree": 0.4668714454061028,
+    "reg_lambda": 9.647260331003428,
+    "n_estimators": 279
   },
-  "best_cv_mae": 13.817,
-  "search_time_s": 986.6,
+  "best_cv_mae": 13.721,
+  "search_time_s": 473.5,
   "models": {
     "XGBoost (Baseline)": {
       "params": {
@@ -50,13 +50,13 @@
     },
     "XGBoost (Tuned)": {
       "best_params": {
-        "learning_rate": 0.020155895257174598,
+        "learning_rate": 0.19450438607936374,
         "max_depth": 4,
-        "min_child_weight": 15.476839796287695,
-        "subsample": 0.8183172583541676,
-        "colsample_bytree": 0.36210106930714847,
-        "reg_lambda": 154.2403020204822,
-        "n_estimators": 1850
+        "min_child_weight": 3.2279877058375415,
+        "subsample": 0.8899715979904894,
+        "colsample_bytree": 0.4668714454061028,
+        "reg_lambda": 9.647260331003428,
+        "n_estimators": 279
       }
     }
   }
