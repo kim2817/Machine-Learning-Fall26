@@ -2,7 +2,7 @@
 
 No Streamlit in here, so a CLI (main.py predict ...) can reuse the same code.
 Nothing is refitted: the classifiers are full sklearn pipelines, and the regressor's
-category lists come from its training split (Regression/Data/train.csv).
+category lists come from its training split (src/regression/data/train.csv, written by src/regression/preprocess.py).
 """
 from datetime import date, timedelta
 import json
@@ -61,8 +61,8 @@ def classification_frame(booking: dict, feature_names, schema: dict) -> pd.DataF
 def load_regression_reference():
     """Category lists of the training split the regressor was fitted on.
 
-    Rebuilt exactly like Regression/XGBoost/preprocess.ipynb does it: astype("category") on train.csv
-    (read from the csv because train_xg.pkl needs pyarrow to unpickle).
+    Rebuilt exactly like Regression/XGBoost/preprocess.ipynb does it: astype("category") on train.csv.
+    ADR in this train.csv is in euros (not Box-Cox), but only the feature columns are used here.
     """
     train = pd.read_csv(config.REG_TRAIN_CSV, dtype={"Agent": str})
     for col in REG_CATEGORICAL:
@@ -77,8 +77,8 @@ def load_regression_reference():
 
 
 def _regression_row(booking: dict, ref: dict) -> dict:
-    """Raw booking -> one row with every column of Regression/Data/train.csv
-    (same formulas as Regression/Preprocessing/preprocess.ipynb)."""
+    """Raw booking -> one row with every column of src/regression/data/train.csv
+    (same formulas as src/regression/preprocess.py)."""
     arrival = booking["arrival_date"]
     booked_on = arrival - timedelta(days=int(booking["LeadTime"]))
     row = dict(booking)

@@ -12,10 +12,10 @@ from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import RandomizedSearchCV
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer, OrdinalEncoder
+from sklearn.preprocessing import FunctionTransformer, OrdinalEncoder, PowerTransformer
 
 from src.regression.common import (RANDOM_STATE, best_params_of, load_data, make_cv, make_evaluator, output_dirs,
-                                   plot_feature_importance, save_results, to_boxcox, to_euros)
+                                   plot_feature_importance, save_results)
 
 NAME = "RandomForest"
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
@@ -46,7 +46,9 @@ def make_model(forest, text_cols):
         ("codes", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1), text_cols),
     ], remainder="passthrough", verbose_feature_names_out=False)
     pipe = Pipeline([("prep", prep), ("model", forest)])
-    return TransformedTargetRegressor(regressor=pipe, func=to_boxcox, inverse_func=to_euros)
+    # Box-Cox lambda is fitted on the rows passed to fit(): the training months, or each CV fold's training part
+    return TransformedTargetRegressor(regressor=pipe,
+                                      transformer=PowerTransformer(method="box-cox", standardize=False))
 
 
 def train():

@@ -70,9 +70,22 @@ CLF_SELECTION_RULE = ("highest mean 5-fold CV accuracy on the training set, the 
                       "(the test set was not used to choose)")
 
 # regression
-REG_DATA = ROOT / "Regression/Data"
+REG_DATA = ROOT / "src/regression/data"   # written by src/regression/preprocess.py (and by every regression training run)
 REG_TRAIN_CSV = REG_DATA / "train.csv"
 REG_CATEGORIES = REG_DATA / "regression_categories.json"
+
+
+def ensure_regression_data():
+    """Build the regression split from DatasetML.csv the first time the app runs (e.g. after a fresh clone)."""
+    if not (REG_TRAIN_CSV.exists() and REG_CATEGORIES.exists()):
+        if str(ROOT) not in sys.path:
+            sys.path.append(str(ROOT))
+        from src.regression.preprocess import build_split, save_split
+        train, test, categories = build_split()
+        save_split(train, test, categories)
+
+
+ensure_regression_data()
 REG_RESULTS = ROOT / "Regression/Results"   # notebook results (used until main.py has trained a family)
 REG_MODELS = PRETRAINED / "regression"      # notebook models copied by collect-pretrained: <family>/<name>.joblib
 # family -> file prefix used in <results>/<family>/<prefix>_comparison.csv etc.
