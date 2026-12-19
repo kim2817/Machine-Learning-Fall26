@@ -1,10 +1,16 @@
 import json
+import sys
 
 import joblib
 import pandas as pd
 import streamlit as st
 
 import config
+
+# the main.py Linear / Random Forest regressors call functions from src.regression when they predict,
+# so the project root must be importable when they are loaded
+if str(config.ROOT) not in sys.path:
+    sys.path.append(str(config.ROOT))
 
 
 @st.cache_data
@@ -103,6 +109,55 @@ def classification_configs(family):
     return out
 
 
+@st.cache_data
+def regression_results() -> pd.DataFrame:
+    """Baseline and tuned rows of every regression family, with Family, Version and Source columns:
+    the main.py run if there is one, else the rows copied from the notebooks."""
+    notebook = pd.read_csv(config.REG_RESULTS / "regression_comparison.csv")
+    frames = []
+    for family, prefix in config.REG_FAMILIES.items():
+        if config.reg_trained_by_script(family):
+            frame = pd.read_csv(config.reg_dir("results", family) / f"{prefix}_comparison.csv")
+            versions = []
+            for name in frame["Model"]:
+                if "(Baseline)" in name:
+                    versions.append("Baseline")
+                else:
+                    versions.append("Tuned")
+            frame = frame.assign(Family=family, Version=versions, Source="main.py")
+        else:
+            frame = notebook[notebook["Family"] == family].assign(Source="notebook")
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
+
+
+def regression_models():
+    """'Family / file' -> path of every regression model the Predict tab can use.
+
+    main.py models for the families it has trained; otherwise the pretrained copies of the notebook models
+    (only XGBoost saved models; the Linear Regression and Random Forest notebooks saved none).
+    """
+    models = {}
+    for family in config.REG_FAMILIES:
+        if config.reg_trained_by_script(family):
+            for path in sorted(config.reg_dir("models", family).glob("*.joblib")):
+                models[f"{family} / {path.stem}"] = path
+        elif family == "XGBoost":
+            for name in ["baseline", "tuned"]:
+                path = config.REG_MODELS / family / f"{name}.joblib"
+                if path.exists():
+                    models[f"{family} / {name} (notebook)"] = path
+    return models
+
+
+def regression_tuning(family):
+    """(best configuration, source) of one regression family."""
+    if config.reg_trained_by_script(family):
+        prefix = config.REG_FAMILIES[family]
+        return load_json(config.reg_dir("results", family) / f"{prefix}_best_config.json"), "main.py"
+    return load_json(config.REG_RESULTS / "regression_tuning.json")[family], "notebook"
+
+
 def all_classification_models():
     """Every saved classification pipeline from both sources, newest source first per family:
     'Family / file · source' -> path. Lets the Predict tab compare an app-trained model with the pretrained one."""
@@ -128,7 +183,7 @@ def artifact_table():
     rows = [{"Source": "deployed", "Task": "classification", "Group": config.DEPLOYED_CLASSIFIER_NAME,
              "path": config.deployed_classifier()},
             {"Source": "deployed", "Task": "regression", "Group": config.DEPLOYED_REGRESSOR_NAME,
-             "path": config.DEPLOYED_REGRESSOR}]
+             "path": config.deployed_regressor()}]
     for source in ("pretrained", "trained"):
         for p in sorted((config.ARTIFACTS / source).glob("*/*/*")):
             if p.suffix in (".joblib", ".npy"):

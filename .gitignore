@@ -10,3 +10,10 @@ project/artifacts/**/*.joblib
 # saved models: pretrained copies + app-trained (regenerate with the README commands)
 artifacts/
 outputs/logs/
+
+# editor settings (local only)
+.vscode/
+
+# personal study notes (local only)
+src/regression/NOTES.md
+src/regression/NOTES.pdf

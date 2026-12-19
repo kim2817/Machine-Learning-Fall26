@@ -4,14 +4,23 @@ from pathlib import Path
 
 import streamlit as st
 
+import pandas as pd
+
+import config
 import jobs   # also puts the project root on sys.path, so src/ can be imported
-from utils import classification_configs, classification_results, clear_caches
+from utils import classification_configs, classification_results, clear_caches, regression_results
 
 st.set_page_config(page_title="Train", layout="wide")
 st.title("Train models")
 
-FAMILY_OF = {"logreg": "LogReg", "random_forest": "RandomForest", "xgboost": "XGBoost", "mlp": "MLP"}
-DURATION = {"logreg": "minutes", "random_forest": "tens of minutes", "xgboost": "the longest", "mlp": "tens of minutes"}
+FAMILY_OF = {"logreg": "LogReg", "random_forest": "RandomForest", "xgboost": "XGBoost", "mlp": "MLP",
+             "linear": "LinearRegression"}
+DURATION = {
+    "classification": {"logreg": "minutes", "random_forest": "tens of minutes",
+                       "xgboost": "the longest (64-setting grid)", "mlp": "tens of minutes"},
+    "regression": {"linear": "about a minute", "random_forest": "minutes",
+                   "xgboost": "the longest (50 Optuna trials)"},
+}
 
 running = jobs.is_running()
 
@@ -27,7 +36,8 @@ def fresh(module_path):
 
 
 def family_module(module_path):
-    fresh("src.classification.common")   # shared helpers first, so a reloaded script finds their new names
+    # shared helpers first, so a reloaded script finds their new names
+    fresh(module_path.rsplit(".", 1)[0] + ".common")
     return fresh(module_path)
 
 
@@ -99,15 +109,19 @@ task = left.selectbox("Task", list(jobs.TASKS), disabled=running)
 families = list(jobs.TASKS[task])
 family = right.selectbox("Model family", ["all"] + families, disabled=running,
                          format_func=lambda m: "all model families" if m == "all" else
-                         f"{FAMILY_OF.get(m, m)} ({DURATION.get(m, '')})")
+                         f"{FAMILY_OF.get(m, m)} ({DURATION[task].get(m, '')})")
 selected = families if family == "all" else [family]
 ids = {fam: model_ids(task, fam) for fam in selected}
 options = [m for fam in selected for m in ids[fam]]
-chosen = st.multiselect("Models", options, default=options, key=f"models_{task}_{family}", disabled=running)
-variants = None if set(chosen) == set(options) else [ids[fam][m] for fam in selected for m in ids[fam] if m in chosen]
+if task == "classification":
+    chosen = st.multiselect("Models", options, default=options, key=f"models_{task}_{family}", disabled=running)
+    variants = None if set(chosen) == set(options) else [ids[fam][m] for fam in selected for m in ids[fam] if m in chosen]
+else:   # the regression scripts always train every model of their family
+    chosen, variants = options, None
+    st.caption("Models: " + ", ".join(options))
 
 all_overrides, all_errors = {}, []
-tuned = {fam: [m for m in chosen if m in ids[fam] and m in family_module(jobs.TASKS[task][fam]).TUNED_BY]
+tuned = {fam: [m for m in chosen if m in ids[fam] and m in getattr(family_module(jobs.TASKS[task][fam]), "TUNED_BY", {})]
          for fam in selected}
 if any(tuned.values()):
     with st.expander("Hyperparameters", expanded=True):
@@ -161,21 +175,54 @@ monitor()
 
 # ---------- results ----------
 status = jobs.status()
-results = classification_results()
-cols = ["Family", "Model", "Source", "CV Accuracy", "CV F1", "Test Acc", "Test F1", "Test ROC-AUC", "Train Time (s)",
-        "CV Fit Time (s)"]
-if status and status["state"] in ("finished", "stopped") and status["task"] == "classification":
-    run_families = list(jobs.TASKS["classification"]) if status["model"] == "all" else [status["model"]]
-    trained = [m for fam in run_families for m, v in model_ids("classification", fam).items()
-               if status["variants"] is None or v in status["variants"]]
-    new = results[results["Model"].isin(trained) & (results["Source"] == "trained in app")]
+clf_results = classification_results()
+clf_cols = ["Family", "Model", "Source", "CV Accuracy", "CV F1", "Test Acc", "Test F1", "Test ROC-AUC",
+            "Train Time (s)", "CV Fit Time (s)"]
+reg_results = regression_results()
+reg_cols = ["Family", "Model", "Source", "CV MAE", "CV R2", "Test MAE", "Test RMSE", "Test R2", "Fit time (s)",
+            "CV fit time (s)"]
+if status and status["state"] in ("finished", "stopped"):
+    run_families = list(jobs.TASKS[status["task"]]) if status["model"] == "all" else [status["model"]]
+    if status["task"] == "classification":
+        results, cols = clf_results, clf_cols
+        trained = [m for fam in run_families for m, v in model_ids("classification", fam).items()
+                   if status["variants"] is None or v in status["variants"]]
+        new = results[results["Model"].isin(trained) & (results["Source"] == "trained in app")]
+    else:
+        results, cols = reg_results, reg_cols
+        trained = [FAMILY_OF[m] for m in run_families]
+        new = results[results["Family"].isin(trained) & (results["Source"] == "main.py")]
     if len(new):
         st.subheader("New results")
         st.dataframe(new[[c for c in cols if c in new]], hide_index=True, width="stretch")
 
 st.subheader("Results the app is using")
-st.dataframe(results[[c for c in cols if c in results]], hide_index=True, width="stretch",
-             height=35 * (len(results) + 1) + 3)
+st.markdown("**Classification**")
+st.dataframe(clf_results[[c for c in clf_cols if c in clf_results]], hide_index=True, width="stretch",
+             height=35 * (len(clf_results) + 1) + 3)
+st.markdown("**Regression**")
+st.dataframe(reg_results[[c for c in reg_cols if c in reg_results]], hide_index=True, width="stretch",
+             height=35 * (len(reg_results) + 1) + 3)
+
+st.markdown("**Where each family's files come from**")
+using = []
+for family in config.CLF_FAMILIES:   # per model: the app-trained file if there is one, else the pretrained one
+    sources = set(clf_results.loc[clf_results["Family"] == family, "Source"])
+    using.append({"Task": "classification", "Family": family,
+                  "Source": " + ".join(s for s in ("trained in app", "pretrained") if s in sources) or "-",
+                  "Models": " | ".join(d.relative_to(config.ROOT).as_posix() + "/" + family
+                                       for d in config.CLF_DIRS["models"]),
+                  "Tables": " | ".join(d.relative_to(config.ROOT).as_posix() + "/" + family
+                                       for d in config.CLF_DIRS["results"])})
+for family in config.REG_FAMILIES:
+    if config.reg_trained_by_script(family):
+        source, models, tables = "trained in app", config.reg_dir("models", family), config.reg_dir("results", family)
+    else:
+        source, models, tables = "pretrained", config.REG_MODELS / family, config.REG_RESULTS
+    using.append({"Task": "regression", "Family": family, "Source": source,
+                  "Models": models.relative_to(config.ROOT).as_posix(),
+                  "Tables": tables.relative_to(config.ROOT).as_posix()})
+st.dataframe(pd.DataFrame(using), hide_index=True, width="stretch")
 
 logs = jobs.past_logs()
 if logs:

@@ -4,6 +4,7 @@
     python main.py train --task classification --model all
     python main.py train --task classification --model mlp --variants mlp_tuned,mlp_tuned_pca
     python main.py train --task classification --model random_forest --params my_search.json
+    python main.py train --task regression --model xgboost
     python main.py collect-pretrained
 
 Each training run trains every model of a family (baseline, tuned, PCA / LDA versions), or only the ones named
@@ -24,7 +25,12 @@ CLASSIFICATION_MODELS = {
     "xgboost": "src.classification.xgboost_model",
     "mlp": "src.classification.mlp",
 }
-TASKS = {"classification": CLASSIFICATION_MODELS}
+REGRESSION_MODELS = {
+    "linear": "src.regression.linear",
+    "random_forest": "src.regression.random_forest",
+    "xgboost": "src.regression.xgboost",
+}
+TASKS = {"classification": CLASSIFICATION_MODELS, "regression": REGRESSION_MODELS}
 
 
 def variants_of(module):
@@ -76,7 +82,12 @@ def train(task, model, params=None, variants=None):
         for setting in used:
             print(f"  {setting} = {settings[setting]}")
         start = time.perf_counter()
-        module.train(chosen, fixed)
+        if task == "regression":   # the regression scripts always train every model of their family
+            if chosen is not None or fixed:
+                raise SystemExit("--variants and fixed hyperparameters are only supported for classification")
+            module.train()
+        else:
+            module.train(chosen, fixed)
         print(f"===== {name} done in {time.perf_counter() - start:.0f} s =====")
 
 
@@ -87,9 +98,11 @@ def main():
     train_cmd = sub.add_parser("train", help="train baseline and tuned models and save the artifacts")
     train_cmd.add_argument("--task", choices=list(TASKS), required=True)
     train_cmd.add_argument("--model", default="all",
-                           help=f"classification: {', '.join(CLASSIFICATION_MODELS)} or all (default)")
+                           help=f"classification: {', '.join(CLASSIFICATION_MODELS)}; "
+                                f"regression: {', '.join(REGRESSION_MODELS)}; or all (default)")
     train_cmd.add_argument("--variants", help="comma-separated models to train, by saved file name "
-                                              "(e.g. mlp_tuned,mlp_tuned_pca); default: every model of the family")
+                                              "(e.g. mlp_tuned,mlp_tuned_pca); default: every model of the family "
+                                              "(classification only)")
     train_cmd.add_argument("--params", help="JSON file with search-space overrides (written by the app's Train page)")
 
     sub.add_parser("collect-pretrained",

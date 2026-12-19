@@ -3,6 +3,7 @@ random_state: 42
 
 paths:
   classification_data: Classifier/H2_Cleaned_classification.csv
+  regression_data: Regression/Data   # train.csv, test.csv, cv_folds.json, target_transform.json (Regression/Preprocessing/preprocess.ipynb)
   artifacts: artifacts/trained  # pipelines fitted by main.py / the app's Train page (.joblib), not in the ZIP
                                 # (notebook models are copied to artifacts/pretrained by `main.py collect-pretrained`)
   tables: outputs/tables      # comparison tables, CV results, best configurations
@@ -13,3 +14,7 @@ classification:
   test_size: 0.2
   cv_folds: 5
   xgboost_device: cpu         # set to cuda to train XGBoost on a GPU
+
+regression:
+  target: ADR
+  xgboost_trials: 50          # Optuna trials for the tuned XGBoost

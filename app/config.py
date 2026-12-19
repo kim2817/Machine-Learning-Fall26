@@ -66,10 +66,44 @@ CLF_SELECTION_RULE = ("highest mean 5-fold CV accuracy on the training set, the 
 REG_DATA = ROOT / "Regression/Data"
 REG_TRAIN_CSV = REG_DATA / "train.csv"
 REG_CATEGORIES = REG_DATA / "regression_categories.json"
-REG_RESULTS = ROOT / "Regression/Results"
-REG_MODELS = PRETRAINED / "regression"
-DEPLOYED_REGRESSOR = REG_MODELS / "XGBoost/tuned.joblib"
+REG_RESULTS = ROOT / "Regression/Results"   # notebook results (used until main.py has trained a family)
+REG_MODELS = PRETRAINED / "regression"      # notebook models copied by collect-pretrained: <family>/<name>.joblib
+# family -> file prefix used in <results>/<family>/<prefix>_comparison.csv etc.
+REG_FAMILIES = {"LinearRegression": "linear", "RandomForest": "rf", "XGBoost": "xgboost"}
+# written by `python main.py train --task regression` (or the Train page)
+REG_DIRS = {
+    "models": TRAINED / "regression",
+    "results": ROOT / "outputs/tables/regression",
+    "images": ROOT / "outputs/figures/regression",
+}
+
+
+def reg_trained_by_script(family):
+    """True once main.py has finished training this family (its comparison table and tuned model exist)."""
+    prefix = REG_FAMILIES[family]
+    new_results = REG_DIRS["results"] / family / f"{prefix}_comparison.csv"
+    tuned_models = list((REG_DIRS["models"] / family).glob("*_tuned.joblib"))
+    return new_results.exists() and len(tuned_models) > 0
+
+
+def reg_dir(kind, family):
+    """Folder of one family's main.py output (models, results or images)."""
+    return REG_DIRS[kind] / family
+
+
+DEPLOYED_REGRESSOR_FAMILY = "XGBoost"
 DEPLOYED_REGRESSOR_NAME = "XGBoost (Tuned)"
+
+
+def deployed_regressor():
+    """The tuned XGBoost from main.py if it has been trained, else the pretrained copy of the one saved by
+    Regression/XGBoost/tuned.ipynb. Both are plain XGBRegressors on the same 25 columns, so
+    inference.regression_frame works for either."""
+    if reg_trained_by_script(DEPLOYED_REGRESSOR_FAMILY):
+        return reg_dir("models", DEPLOYED_REGRESSOR_FAMILY) / "xgboost_tuned.joblib"
+    return REG_MODELS / DEPLOYED_REGRESSOR_FAMILY / "tuned.joblib"
+
+
 REG_SELECTION_RULE = "lowest mean CV MAE on the time-based validation folds (the test set was not used to choose)"
 
 # clustering

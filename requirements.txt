@@ -6,3 +6,4 @@ matplotlib==3.10.9
 joblib==1.5.3
 streamlit==1.68.0
 pyyaml==6.0.5
+optuna==5.1.0
