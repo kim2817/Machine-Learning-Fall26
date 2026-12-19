@@ -32,11 +32,9 @@ overview, columns, stats, targets, eda = st.tabs(
     ["Sample", "Columns", "Summary statistics", "Targets", "EDA figures"])
 
 with overview:
-    st.caption(f"First 50 {label} rows ({len(data):,} rows, {data.shape[1]} columns).")
     st.dataframe(data.head(50), width="stretch")
 
 with columns:
-    st.write(f"Type, missing values and cardinality of every {label} column.")
     info = pd.DataFrame({
         "dtype": data.dtypes.astype(str),
         "missing": data.isna().sum(),
@@ -45,7 +43,6 @@ with columns:
         "example": data.iloc[0].astype(str),
     })
     st.dataframe(info, width="stretch")
-    st.caption(f"{int(data.isna().sum().sum()):,} missing cells in total.")
 
 with stats:
     st.subheader(f"Numeric columns ({label})")
@@ -59,7 +56,6 @@ with targets:
         st.subheader(f"IsCanceled (classification target, {label})")
         counts = data["IsCanceled"].map({0: "Not canceled", 1: "Canceled"}).value_counts()
         st.bar_chart(counts)
-        st.caption(f"{data['IsCanceled'].mean():.1%} of {len(data):,} bookings canceled.")
     with right:
         st.subheader(f"ADR (regression target, {label})")
         adr = data["ADR"]

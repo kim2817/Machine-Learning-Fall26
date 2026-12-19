@@ -14,6 +14,8 @@ classification:
   test_size: 0.2
   cv_folds: 5
   xgboost_device: cpu         # set to cuda to train XGBoost on a GPU
+                              # can we make it cuda so we don't wait till 
+                              # death yall during discussion :>
 
 regression:
   target: ADR

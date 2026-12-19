@@ -8,7 +8,6 @@ from utils import load_csv, load_model, regression_models, regression_results, r
 
 st.set_page_config(page_title="Regression", layout="wide")
 st.title("Regression: ADR")
-st.caption(f"Deployed model: **{config.DEPLOYED_REGRESSOR_NAME}**, chosen by {config.REG_SELECTION_RULE}.")
 
 results = regression_results()
 

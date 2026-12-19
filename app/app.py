@@ -7,12 +7,6 @@ from utils import artifact_table, classification_results, clear_caches, load_mod
 st.set_page_config(page_title="City Hotel (H2) Booking Demand", layout="wide")
 
 st.title("City Hotel (H2) Booking Demand")
-st.write(
-    "End-to-end machine learning on the City Hotel bookings (H2, 79,330 bookings, July 2015 to August 2017): "
-    "**regression** of the average daily rate (ADR), **classification** of cancellations (IsCanceled) "
-    "and **clustering** of booking segments. Use the pages in the sidebar to explore the data, "
-    "compare the models and make predictions with the saved models."
-)
 
 st.header("Selected models")
 left, right = st.columns(2)
@@ -20,8 +14,7 @@ left, right = st.columns(2)
 with left:
     st.subheader("Classification: IsCanceled")
     clf = classification_results().set_index("Model").loc[config.DEPLOYED_CLASSIFIER_NAME]
-    st.markdown(f"**{config.DEPLOYED_CLASSIFIER_NAME}** ({clf['Source']})  \n"
-                f"Selection rule: {config.CLF_SELECTION_RULE}.")
+    st.markdown(f"**{config.DEPLOYED_CLASSIFIER_NAME}** ({clf['Source']})")
     a, b, c, d = st.columns(4)
     a.metric("CV accuracy", f"{mean_of(clf['CV Accuracy']):.3f}")
     b.metric("Test accuracy", f"{clf['Test Acc']:.3f}")
@@ -39,11 +32,6 @@ with right:
     d.metric("Test R²", f"{reg['Test R2']:.3f}")
 
 st.header("Saved artifacts")
-st.write(
-    "Predictions use these saved files; nothing is retrained when the app starts. "
-    "Press **Load artifacts** to load (or reload, after retraining) the deployed models. "
-    "To train new models, use the **Train** page."
-)
 if st.button("Load artifacts", type="primary"):
     clear_caches()
     loaded = []

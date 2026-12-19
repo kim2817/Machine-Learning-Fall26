@@ -1,0 +1,2 @@
+Model,CV Accuracy,CV F1,CV ROC-AUC,Train Acc,Test Acc,Test Precision,Test Recall,Test F1,Test ROC-AUC,Test PR-AUC,Train Time (s),CV Fit Time (s)
+LR (Tuned),0.8125 ± 0.0027,0.7761 ± 0.0031,0.8980 ± 0.0027,0.813,0.8173,0.7788,0.786,0.7824,0.9034,0.8834,70.54,96.65
