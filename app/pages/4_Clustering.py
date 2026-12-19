@@ -12,8 +12,10 @@ st.write("Unsupervised booking segments. The models only see the scaled clusteri
          "IsCanceled is never an input and is shown afterwards only to describe the clusters.")
 
 algo = st.radio("Algorithm", config.CLU_ALGOS, horizontal=True, format_func=config.CLU_NAMES.get)
-folder = config.ROOT / "Clustering" / algo      # figures
-models = config.CLU_MODELS / algo                # saved models (artifacts/pretrained/clustering)
+fig_root = config.clu_dir("figures", algo)      # <fig_root>/baseline, <fig_root>/tuned
+models = config.clu_dir("models", algo)          # main.py run if there is one, else the pretrained notebook models
+source = "trained with main.py" if config.clu_trained_by_script(algo) else "pretrained (notebooks)"
+st.caption(f"Models: {source}, `{models.relative_to(config.ROOT).as_posix()}`")
 X = load_csv(config.CLU_DATA)
 
 
@@ -27,7 +29,7 @@ def model_input(model):
 
 
 @st.cache_data
-def full_labels(algo, version):
+def full_labels(algo, version, source):   # source is part of the cache key: new models after training
     """Cluster of every booking. Agglomerative was fitted on a 10k sample and extended with a nearest-centroid assigner."""
     if algo == "agglo":
         return load_model(models / f"agglo_{version}_assigner.joblib").predict(X.values)
@@ -36,13 +38,13 @@ def full_labels(algo, version):
 
 
 @st.cache_data
-def evaluate(algo, version):
+def evaluate(algo, version, source):
     model = load_model(models / f"{algo}_{version}.joblib")
     if algo == "agglo":   # score on the sample it was fitted on
         idx = np.load(models / "agglo_sample_idx.npy")
         Z, labels = X.values[idx], model.labels_
     else:
-        Z, labels = model_input(model), full_labels(algo, version)
+        Z, labels = model_input(model), full_labels(algo, version, source)
     keep = labels != -1   # DBSCAN / HDBSCAN noise
     n_clusters = len(set(labels[keep]))
     scores = {"clusters": n_clusters, "noise %": round(100 * (1 - keep.mean()), 1),
@@ -56,12 +58,12 @@ def evaluate(algo, version):
 
 st.subheader("Baseline vs tuned")
 with st.spinner("Scoring saved models..."):
-    table = pd.DataFrame({v: evaluate(algo, v) for v in ["baseline", "tuned"]}).T
+    table = pd.DataFrame({v: evaluate(algo, v, source) for v in ["baseline", "tuned"]}).T
 st.dataframe(table.astype({"clusters": int}), width="stretch")
 st.caption("Silhouette: higher is better (−1 to 1). Davies–Bouldin: lower is better. Noise points are excluded.")
 
 st.subheader("Cluster profiles (tuned, original units)")
-labels = full_labels(algo, "tuned")
+labels = full_labels(algo, "tuned", source)
 n_clusters = len(set(labels) - {-1})
 if n_clusters > 20:
     st.info(f"{n_clusters} clusters: too many for a profile table.")
@@ -92,9 +94,9 @@ else:
     })
 
 st.subheader("Figures")
-versions = [p.name for p in sorted((folder / "figs").iterdir()) if p.is_dir()] if (folder / "figs").exists() else []
+versions = [p.name for p in sorted(fig_root.iterdir()) if p.is_dir() and any(p.glob("*.png"))] if fig_root.exists() else []
 if versions:
     version = st.radio("Figures of", versions, index=len(versions) - 1, horizontal=True)
-    show_figures(folder / "figs" / version)
+    show_figures(fig_root / version)
 else:
     st.caption("No figures saved for this algorithm.")

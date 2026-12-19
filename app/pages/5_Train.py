@@ -14,12 +14,15 @@ st.write(
 )
 
 FAMILY_OF = {"logreg": "LogReg", "random_forest": "RandomForest", "xgboost": "XGBoost", "mlp": "MLP",
-             "linear": "LinearRegression"}
+             "linear": "LinearRegression", "kmeans": "K-Means", "agglo": "Agglomerative", "gmm": "Gaussian Mixture",
+             "dbscan": "DBSCAN", "hdbscan": "HDBSCAN"}
 DURATION = {
     "classification": {"logreg": "minutes", "random_forest": "tens of minutes",
                        "xgboost": "the longest (64-setting grid)", "mlp": "tens of minutes"},
     "regression": {"linear": "about a minute", "random_forest": "minutes",
                    "xgboost": "the longest (50 Optuna trials)"},
+    "clustering": {"kmeans": "minutes", "agglo": "minutes", "gmm": "tens of minutes (144 settings)",
+                   "dbscan": "minutes", "hdbscan": "tens of minutes"},
 }
 
 running = jobs.is_running()
@@ -77,7 +80,7 @@ monitor()
 
 # ---------- results of the trained families ----------
 status = jobs.status()
-if status and status["state"] in ("finished", "stopped"):
+if status and status["state"] in ("finished", "stopped") and status["task"] != "clustering":   # clustering: see its page
     st.subheader("New results")
     trained = [FAMILY_OF[m] for m in (list(jobs.TASKS[status["task"]]) if status["model"] == "all" else [status["model"]])]
     if status["task"] == "classification":
@@ -108,6 +111,12 @@ for family in config.REG_FAMILIES:
     using.append({"Task": "regression", "Family": family, "Source": source,
                   "Models": models.relative_to(config.ROOT).as_posix(),
                   "Tables": tables.relative_to(config.ROOT).as_posix()})
+for algo in config.CLU_ALGOS:
+    trained_here = config.clu_trained_by_script(algo)
+    using.append({"Task": "clustering", "Family": config.CLU_NAMES[algo],
+                  "Source": "trained in app" if trained_here else "pretrained",
+                  "Models": config.clu_dir("models", algo).relative_to(config.ROOT).as_posix(),
+                  "Tables": config.clu_dir("results", algo).relative_to(config.ROOT).as_posix() if trained_here else "-"})
 st.dataframe(pd.DataFrame(using), hide_index=True, width="stretch")
 
 logs = jobs.past_logs()

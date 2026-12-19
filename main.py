@@ -3,6 +3,7 @@
     python main.py train --task classification --model logreg
     python main.py train --task classification --model all
     python main.py train --task regression --model xgboost
+    python main.py train --task clustering --model kmeans
     python main.py collect-pretrained
 
 Each training run trains the baseline and tuned versions of a model and writes
@@ -24,7 +25,14 @@ REGRESSION_MODELS = {
     "random_forest": "src.regression.random_forest",
     "xgboost": "src.regression.xgboost",
 }
-TASKS = {"classification": CLASSIFICATION_MODELS, "regression": REGRESSION_MODELS}
+CLUSTERING_MODELS = {
+    "kmeans": "src.clustering.kmeans",
+    "agglo": "src.clustering.agglo",
+    "gmm": "src.clustering.gmm",
+    "dbscan": "src.clustering.dbscan",
+    "hdbscan": "src.clustering.hdbscan",
+}
+TASKS = {"classification": CLASSIFICATION_MODELS, "regression": REGRESSION_MODELS, "clustering": CLUSTERING_MODELS}
 
 
 def train(task, model):
@@ -47,7 +55,8 @@ def main():
     train_cmd.add_argument("--task", choices=list(TASKS), required=True)
     train_cmd.add_argument("--model", default="all",
                            help=f"classification: {', '.join(CLASSIFICATION_MODELS)}; "
-                                f"regression: {', '.join(REGRESSION_MODELS)}; or all (default)")
+                                f"regression: {', '.join(REGRESSION_MODELS)}; "
+                                f"clustering: {', '.join(CLUSTERING_MODELS)}; or all (default)")
 
     sub.add_parser("collect-pretrained",
                    help="copy the notebook models into artifacts/pretrained/ (the originals are not changed)")

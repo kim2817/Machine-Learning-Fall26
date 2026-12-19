@@ -1,0 +1,63 @@
+{
+  "random_state": 42,
+  "cv": "shared forward-chaining time folds (src/regression/preprocess.py FOLDS)",
+  "target": "ADR in euros",
+  "search_method": "Optuna TPE, 50 trials (trial 0 = baseline settings); trees per trial chosen by early stopping on the last training month",
+  "optimization_metric": "mean CV MAE (EUR) on the shared time folds",
+  "fixed_params": {
+    "objective": "reg:gamma",
+    "tree_method": "hist",
+    "enable_categorical": true,
+    "random_state": 42
+  },
+  "search_space": {
+    "learning_rate": "0.02 - 0.2 (log)",
+    "max_depth": "2 - 12",
+    "min_child_weight": "1 - 100 (log)",
+    "subsample": "0.5 - 1.0",
+    "colsample_bytree": "0.2 - 1.0",
+    "reg_lambda": "0.01 - 500 (log)"
+  },
+  "best_params": {
+    "learning_rate": 0.020155895257174598,
+    "max_depth": 4,
+    "min_child_weight": 15.476839796287695,
+    "subsample": 0.8183172583541676,
+    "colsample_bytree": 0.36210106930714847,
+    "reg_lambda": 154.2403020204822,
+    "n_estimators": 1850
+  },
+  "best_cv_mae": 13.817,
+  "search_time_s": 986.6,
+  "models": {
+    "XGBoost (Baseline)": {
+      "params": {
+        "n_estimators": 300,
+        "learning_rate": 0.1,
+        "max_depth": 6,
+        "min_child_weight": 1,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "reg_lambda": 1
+      },
+      "dropped": [
+        "ArrivalDateYear",
+        "TotalGuests",
+        "ArrivalDateMonth",
+        "LeadTime",
+        "StaysInWeekendNights"
+      ]
+    },
+    "XGBoost (Tuned)": {
+      "best_params": {
+        "learning_rate": 0.020155895257174598,
+        "max_depth": 4,
+        "min_child_weight": 15.476839796287695,
+        "subsample": 0.8183172583541676,
+        "colsample_bytree": 0.36210106930714847,
+        "reg_lambda": 154.2403020204822,
+        "n_estimators": 1850
+      }
+    }
+  }
+}

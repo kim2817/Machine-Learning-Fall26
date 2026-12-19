@@ -1,0 +1,50 @@
+{
+  "random_state": 42,
+  "cv": "shared forward-chaining time folds (src/regression/preprocess.py FOLDS)",
+  "target": "ADR in euros",
+  "search_method": "GridSearchCV",
+  "optimization_metric": "mean CV MAE (EUR)",
+  "search_space": {
+    "alpha": [
+      0.01,
+      0.1,
+      1,
+      10,
+      100,
+      1000
+    ]
+  },
+  "best_params": {
+    "model": "Ridge",
+    "alpha": 10
+  },
+  "best_cv_mae": 15.995,
+  "models": {
+    "Linear Regression (Baseline)": {
+      "regressor": "LinearRegression",
+      "numeric": [
+        "LeadTime",
+        "Adults",
+        "Children",
+        "OnBooks",
+        "MonthIdx"
+      ],
+      "categorical": [
+        "ArrivalDateMonth",
+        "BookedMonth",
+        "BookedWeekday",
+        "Meal",
+        "Country",
+        "ReservedRoomType",
+        "Agent",
+        "CustomerType"
+      ],
+      "training_months": "MonthIdx >= 2"
+    },
+    "Ridge (Tuned)": {
+      "best_params": {
+        "alpha": 10
+      }
+    }
+  }
+}

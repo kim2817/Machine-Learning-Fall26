@@ -1,0 +1,40 @@
+{
+  "random_state": 42,
+  "silhouette sample": 10000,
+  "input": "first 5 principal components of the 12 model columns (same as DBSCAN)",
+  "baseline": {
+    "min_cluster_size": 5
+  },
+  "search_space": {
+    "min_cluster_size": [
+      500,
+      1000,
+      2000,
+      3000,
+      5000,
+      8000
+    ],
+    "min_samples": [
+      10,
+      50,
+      100,
+      200
+    ],
+    "fine search factors": [
+      0.7,
+      0.8,
+      0.9,
+      1.0,
+      1.15,
+      1.3,
+      1.4
+    ]
+  },
+  "valid": "noise <= 15%, 2 to 15 clusters, smallest cluster >= 0.5%",
+  "best": {
+    "min_cluster_size": 3000,
+    "min_samples": 100
+  },
+  "noise label": -1,
+  "search time (s)": 1361.3900494000118
+}

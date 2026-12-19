@@ -1,0 +1,43 @@
+{
+  "random_state": 42,
+  "silhouette sample": 10000,
+  "input": "first 11 principal components of the 12 model columns",
+  "baseline": {
+    "n_components": 5,
+    "other": "sklearn defaults"
+  },
+  "search_space": {
+    "n_components": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "covariance_type": [
+      "full",
+      "tied",
+      "diag",
+      "spherical"
+    ],
+    "reg_covar": [
+      1e-06,
+      0.001,
+      0.01,
+      0.1
+    ],
+    "n_init": 3
+  },
+  "valid": "converged and smallest cluster >= 2%",
+  "best": {
+    "n_components": 4,
+    "covariance_type": "spherical",
+    "reg_covar": 0.1,
+    "n_init": 3
+  },
+  "search time (s)": 914.4667828000092
+}

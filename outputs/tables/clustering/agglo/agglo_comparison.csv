@@ -1,0 +1,4 @@
+,clusters,smallest cluster %,silhouette,davies_bouldin,calinski_harabasz,fit time (s)
+baseline,5.0,9.08,0.2073,1.7428,1713.9357,2.1769
+tuned,4.0,11.2,0.2092,1.6698,1960.6462,1.8873
+change,-1.0,2.12,0.0019,-0.073,246.7104,-0.2896

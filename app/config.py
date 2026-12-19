@@ -127,10 +127,47 @@ def deployed_regressor():
 REG_SELECTION_RULE = "lowest mean CV MAE on the time-based validation folds (the test set was not used to choose)"
 
 # clustering
-CLU_DATA = ROOT / "Clustering/data/H2_Cleaned_clustering.csv"     # scaled model input
-CLU_PROFILE_DATA = ROOT / "Clustering/data/H2_notdropped.csv"     # same rows, original units
+CLU_DATA = ROOT / "src/clustering/data/X.csv"             # scaled model input (src/clustering/preprocess.py)
+CLU_PROFILE_DATA = ROOT / "src/clustering/data/info.csv"  # same rows, original units
 CLU_FIGS = ROOT / "Clustering/figs/preprocessing"
-CLU_MODELS = PRETRAINED / "clustering"                            # <algo>/<algo>_{baseline,tuned}.joblib
+CLU_MODELS = PRETRAINED / "clustering"                    # notebook models: <algo>/<algo>_{baseline,tuned}.joblib
 CLU_ALGOS = ["kmeans", "agglo", "gmm", "dbscan", "hdbscan"]
+# where each kind of output lives: (trained with main.py / the Train page, pretrained notebook run)
+CLU_DIRS = {
+    "models": (TRAINED / "clustering", PRETRAINED / "clustering"),
+    "results": (ROOT / "outputs/tables/clustering", None),
+    "figures": (ROOT / "outputs/figures/clustering", ROOT / "Clustering"),
+}
+
+
+def ensure_clustering_data():
+    """Build the clustering input from DatasetML.csv the first time the app runs (e.g. after a fresh clone)."""
+    if not (CLU_DATA.exists() and CLU_PROFILE_DATA.exists()):
+        if str(ROOT) not in sys.path:
+            sys.path.append(str(ROOT))
+        from src.clustering.preprocess import build_data, save_data
+        X, info, scaler = build_data()
+        save_data(X, info, scaler)
+
+
+ensure_clustering_data()
+
+
+def clu_trained_by_script(algo):
+    """True once main.py has finished training this algorithm (comparison table and tuned model exist)."""
+    new_results = CLU_DIRS["results"][0] / algo / f"{algo}_comparison.csv"
+    new_model = CLU_DIRS["models"][0] / algo / f"{algo}_tuned.joblib"
+    return new_results.exists() and new_model.exists()
+
+
+def clu_dir(kind, algo):
+    """Folder of one algorithm: the main.py run if there is one, else the pretrained (notebook) run.
+    Figures: <folder>/baseline and <folder>/tuned in both cases."""
+    new, old = CLU_DIRS[kind]
+    if clu_trained_by_script(algo) or old is None:
+        return new / algo
+    if kind == "figures":
+        return old / algo / "figs"
+    return old / algo
 CLU_NAMES = {"kmeans": "K-Means", "agglo": "Agglomerative", "gmm": "Gaussian Mixture",
              "dbscan": "DBSCAN", "hdbscan": "HDBSCAN"}
