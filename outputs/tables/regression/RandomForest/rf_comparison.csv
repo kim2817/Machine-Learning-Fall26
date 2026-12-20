@@ -1,3 +1,3 @@
 Model,CV MAE,CV MAE std,CV RMSE,CV R2,Test MAE,Test RMSE,Test R2,Test bias,Fit time (s),CV fit time (s)
-Random Forest (Baseline),16.388,3.364,22.687,0.5565,17.725,24.089,0.6692,-10.246,5.04,8.81
-Random Forest (Tuned),15.233,2.697,21.728,0.6027,18.421,24.924,0.6458,-12.603,2.79,5.14
+Random Forest (Baseline),16.388,3.364,22.687,0.5565,17.725,24.089,0.6692,-10.246,2.85,6.61
+Random Forest (Tuned),15.233,2.697,21.728,0.6027,18.421,24.924,0.6458,-12.603,2.56,5.74
