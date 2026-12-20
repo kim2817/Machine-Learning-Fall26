@@ -1,4 +1,4 @@
-"""Project settings from config.yaml and the output folders every task writes to."""
+
 from pathlib import Path
 
 import yaml
@@ -22,15 +22,15 @@ def _folder(base, *parts):
 
 
 def artifacts_dir(*parts):
-    """artifacts/<task>/<model>: fitted pipelines."""
+    #artifacts/<task>/<model>: fitted pipelines
     return _folder("artifacts", *parts)
 
 
 def tables_dir(*parts):
-    """outputs/tables/<task>/<model>: result tables and configurations."""
+    #outputs/tables/<task>/<model>: result tables and configurations
     return _folder("tables", *parts)
 
 
 def figures_dir(*parts):
-    """outputs/figures/<task>/<model>: plots."""
+    #outputs/figures/<task>/<model>: plots
     return _folder("figures", *parts)
