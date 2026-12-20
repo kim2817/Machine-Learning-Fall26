@@ -41,6 +41,8 @@ Saved models live under `artifacts/` (not committed, not in the ZIP):
 
 - `artifacts/pretrained/` - copies of the models saved by the notebooks. Rebuild with
   `python main.py collect-pretrained` (the app also does this on first start if the folder is missing).
+  The Linear Regression and Random Forest regressors are too big for GitHub, so they are fitted once at this step
+  (best settings from `Regression/Results/regression_tuning.json`, no search) and loaded from disk afterwards.
 - `artifacts/trained/` - models trained with `main.py train` or the app's **Train** page.
 
 Each training run saves the fitted pipelines to `artifacts/trained/classification/<family>/`, the comparison tables,

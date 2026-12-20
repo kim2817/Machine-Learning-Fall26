@@ -1,7 +1,7 @@
 {
-  "note": "Copied from the notebook outputs. CV = expanding time-based folds on the training months; the test set (latest months) was not used for tuning.",
+  "note": "Settings and scores of the pretrained models. XGBoost: copied from its notebooks. LinearRegression and RandomForest: from src/regression. CV = the 5 shared forward-chaining time folds; the test set (latest months) was not used for tuning.",
   "LinearRegression": {
-    "search_method": "Grid search over Ridge alpha",
+    "search_method": "GridSearchCV",
     "optimization_metric": "mean CV MAE (EUR)",
     "search_space": {
       "alpha": [
@@ -17,8 +17,8 @@
       "model": "Ridge",
       "alpha": 10
     },
-    "best_cv_mae": 16.34,
-    "search_time": "1.0 s"
+    "best_cv_mae": 15.995,
+    "random_state": 42
   },
   "RandomForest": {
     "search_method": "RandomizedSearchCV, 30 of 600 combinations",
@@ -55,12 +55,12 @@
     },
     "best_params": {
       "n_estimators": 300,
-      "max_depth": 10,
-      "min_samples_leaf": 1,
-      "max_features": 0.3
+      "min_samples_leaf": 2,
+      "max_features": 0.3,
+      "max_depth": null
     },
-    "best_cv_mae": 17.169,
-    "search_time": "2.3 min"
+    "best_cv_mae": 15.233,
+    "random_state": 42
   },
   "XGBoost": {
     "search_method": "Optuna TPE, 50 trials (trial 0 = baseline settings); trees per trial chosen by early stopping on the last training month",

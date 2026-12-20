@@ -101,8 +101,12 @@ def _regression_row(booking: dict, ref: dict) -> dict:
 
 def regression_raw_frame(booking: dict, feature_names, ref: dict) -> pd.DataFrame:
     """Raw booking -> the train.csv columns a main.py Linear / Random Forest pipeline was fitted on.
-    The pipeline does its own encoding, so the values stay as they are in train.csv."""
+    The pipeline does its own encoding, so the values stay as they are in train.csv.
+    Values never seen in training are refused, as for XGBoost (the pipelines would silently guess)."""
     row = _regression_row(booking, ref)
+    for col in REG_CATEGORICAL:
+        if col in feature_names and row[col] not in ref["categories"][col]:
+            raise ValueError(f"{col}={row[col]!r} was never seen in the regression training data")
     return pd.DataFrame([{c: row[c] for c in feature_names}])
 
 

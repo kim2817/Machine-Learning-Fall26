@@ -12,12 +12,15 @@ TRAINED = ARTIFACTS / "trained"
 
 
 def ensure_pretrained():
-    """Create artifacts/pretrained from the notebook folders the first time the app runs (e.g. after a fresh clone)."""
+    """Create artifacts/pretrained the first time the app runs (e.g. after a fresh clone): copies of the notebook
+    models, plus the Linear Regression and Random Forest regressors, which are fitted once (under a minute)."""
+    if str(ROOT) not in sys.path:
+        sys.path.append(str(ROOT))
+    from src.pretrained import collect, fit_regression, regression_missing
     if not PRETRAINED.exists():
-        if str(ROOT) not in sys.path:
-            sys.path.append(str(ROOT))
-        from src.pretrained import collect
         collect(verbose=False)
+    elif regression_missing():   # folder made before these two families were added
+        fit_regression(verbose=False)
 
 
 ensure_pretrained()
@@ -79,8 +82,8 @@ def ensure_regression_data():
 
 
 ensure_regression_data()
-REG_RESULTS = ROOT / "Regression/Results"   # notebook results (used until main.py has trained a family)
-REG_MODELS = PRETRAINED / "regression"      # notebook models copied by collect-pretrained: <family>/<name>.joblib
+REG_RESULTS = ROOT / "Regression/Results"   # results of the pretrained models (used until main.py has trained a family)
+REG_MODELS = PRETRAINED / "regression"      # made by collect-pretrained: <family>/{baseline,tuned}.joblib
 # family -> file prefix used in <results>/<family>/<prefix>_comparison.csv etc.
 REG_FAMILIES = {"LinearRegression": "linear", "RandomForest": "rf", "XGBoost": "xgboost"}
 # written by `python main.py train --task regression` (or the Train page)

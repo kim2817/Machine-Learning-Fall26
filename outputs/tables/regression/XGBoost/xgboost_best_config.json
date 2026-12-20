@@ -28,7 +28,7 @@
     "n_estimators": 279
   },
   "best_cv_mae": 13.721,
-  "search_time_s": 473.5,
+  "search_time_s": 186.5,
   "models": {
     "XGBoost (Baseline)": {
       "params": {
