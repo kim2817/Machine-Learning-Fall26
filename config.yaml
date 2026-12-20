@@ -1,20 +1,21 @@
-# Shared settings for the training scripts in src/ (paths are relative to the project root).
+# Shared settings
 random_state: 42
 
 paths:
   classification_data: Classifier/H2_Cleaned_classification.csv
-  regression_data: src/regression/data   # train.csv, test.csv, cv_folds.json, regression_categories.json (src/regression/preprocess.py)
-  artifacts: artifacts/trained  # pipelines fitted by main.py / the app's Train page (.joblib), not in the ZIP
-                                # (notebook models are copied to artifacts/pretrained by `main.py collect-pretrained`)
-  tables: outputs/tables      # comparison tables, CV results, best configurations
-  figures: outputs/figures    # confusion matrices, ROC / PR curves, PCA / LDA plots
+  regression_data: src/regression/data # train.csv, test.csv, cv_folds.json, regression_categories.json (src/regression/preprocess.py)
+  artifacts:
+    artifacts/trained # pipelines fitted by main.py / the app's Train page (.joblib), not in the ZIP
+    # (notebook models are copied to artifacts/pretrained by `main.py collect-pretrained`)
+  tables: outputs/tables # comparison tables, CV results, best configurations
+  figures: outputs/figures # confusion matrices, ROC / PR curves, PCA / LDA plots
 
 classification:
   target: IsCanceled
   test_size: 0.2
   cv_folds: 5
-  xgboost_device: cpu         # set to cuda to train XGBoost on a GPU
+  xgboost_device: cpu # set to cuda to train XGBoost on a GPU
 
 regression:
   target: ADR
-  xgboost_trials: 50          # Optuna trials for the tuned XGBoost
+  xgboost_trials: 50 # Optuna trials for the tuned XGBoost

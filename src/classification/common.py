@@ -1,19 +1,3 @@
-"""Shared setup for every classification model (LogReg, Random Forest, XGBoost, MLP).
-
-Converted from Classifier/Model_Code/classifier_common.py. Everything the models have in common
-lives here so all of them use the exact same data, split, cv folds, preprocessing and metrics,
-and their results are comparable.
-
-    from src.classification.common import (output_dirs, load_data, split_data, make_cv,
-                                           make_preprocess, make_evaluator)
-
-    RESULTS_DIR, MODEL_DIR, IMAGE_DIR = output_dirs("MLP")
-    df, X, y, numeric, categorical = load_data()
-    X_train, X_test, y_train, y_test = split_data(X, y)
-    cv = make_cv()
-    preprocess = make_preprocess(numeric, categorical)
-    evaluate_classifier, results_log, fitted_models = make_evaluator(image_dir=IMAGE_DIR)
-"""
 import json
 import re
 import time
@@ -28,15 +12,12 @@ from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import (ConfusionMatrixDisplay, PrecisionRecallDisplay, RocCurveDisplay, accuracy_score, average_precision_score,
-                             classification_report, confusion_matrix, f1_score, precision_score,
-                             recall_score, roc_auc_score)
+from sklearn.metrics import (ConfusionMatrixDisplay, PrecisionRecallDisplay, RocCurveDisplay, accuracy_score, average_precision_score,classification_report, confusion_matrix, f1_score, precision_score,recall_score, roc_auc_score)
 from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from src.config import (CLASSIFICATION_DATA, CONFIG, RANDOM_STATE, artifacts_dir, figures_dir,
-                        tables_dir)
+from src.config import (CLASSIFICATION_DATA, CONFIG, RANDOM_STATE, artifacts_dir, figures_dir,tables_dir)
 from src.evaluation.plots import save_fig
 
 TARGET = CONFIG["classification"]["target"]
@@ -46,6 +27,7 @@ CV_FOLDS = CONFIG["classification"]["cv_folds"]
 CLASS_NAMES = ["Not canceled", "Canceled"]
 
 # metrics reported in cross validation
+#cross_validate receives metrics as dict
 SCORING = {
     "accuracy": "accuracy",
     "precision": "precision",
@@ -57,76 +39,68 @@ SCORING = {
 
 
 def output_dirs(model_name):
-    """Create and return (results, model, image) folders for one model:
-    outputs/tables/classification/<model>, artifacts/classification/<model>, outputs/figures/classification/<model>."""
-    return (tables_dir("classification", model_name),
-            artifacts_dir("classification", model_name),
-            figures_dir("classification", model_name))
+    #retrn three output folders per model if they dont exist
+    return (tables_dir("classification", model_name), #result tables
+            artifacts_dir("classification", model_name), #the joblibs
+            figures_dir("classification", model_name)) #plots
 
 
 def load_data():
-    """Load the classification data and split columns into target, inputs, numeric and categorical."""
+    #Load the classification data and split columns into target, inputs, numeric and categorical
     df = pd.read_csv(CLASSIFICATION_DATA)
     X = df.drop(columns=[TARGET])  # inputs
     y = df[TARGET]  # target
-    categorical = X.select_dtypes(include=["object", "category", "string", "bool"]).columns.tolist()
+    categorical = X.select_dtypes(include=["object", "category", "string", "bool"]).columns.tolist() 
     numeric = [c for c in X.columns if c not in categorical]  # everything thats not categorical
     print(f"Total features: {X.shape[1]} ({len(numeric)} numeric, {len(categorical)} categorical)")
     return df, X, y, numeric, categorical
 
 
 def split_data(X, y):
-    """80/20 stratified train/test split (same for every model)."""
-    return train_test_split(X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE)
+    #80 20 stratified train test split
+    return train_test_split(X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE) # stratify y to keep class proportions same as og data
 
 
 def make_cv():
-    """5 stratified cross validation folds (same for every model)."""
-    return StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
+    #5 stratified cross validation folds
+    return StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE) #shuffle the rows before diving
 
 
 def make_preprocess(numeric, categorical):
-    """Fresh, unfitted preprocessing: each column group goes through its own pipeline."""
+    #each column group goes through its own pipeline
     return ColumnTransformer([
         # name, transformer pipeline, columns
         ("num", Pipeline([
             ("imp", SimpleImputer(strategy="median")),  # fill missing numbers with the column median
-            ("sc", StandardScaler()),  # rescale each column to mean 0 std 1
+            ("sc", StandardScaler()),  # rescale each column (value -mean/std)
         ]), numeric),
         ("cat", Pipeline([
             ("imp", SimpleImputer(strategy="most_frequent")),  # fill missing values with the most common category
             ("oh", OneHotEncoder(  # turn each category into its own 0/1 column
-                handle_unknown="infrequent_if_exist",  # new categories go into the infrequent column instead of crashing
-                min_frequency=0.005,  # categories with less than 0.5% merged into a single infrequent column
-                sparse_output=False,  # dense output required for PCA and LDA
+                handle_unknown="infrequent_if_exist",  # new categories that ddint appear in training go into the infrequent column instead of crashing
+                min_frequency=0.005,  # categories with less than 0.5% freq are merged into a single infrequent column
+                sparse_output=False, #dense output required for PCA and LDA +sklearn doesnt support sparse matrices
             )),
         ]), categorical),
     ])
 
 
 def make_evaluator(n_jobs=-1, image_dir=None):
-    """Return (evaluate_classifier, results_log, fitted_models).
-
-    results_log gets one row per evaluated model, fitted_models maps name -> fitted estimator.
-    Calling this again starts with empty ones, so re-running starts clean.
-    n_jobs is passed to cross_validate (XGBoost uses -2 to leave a core free).
-    If image_dir is given, each model's test-set confusion matrix is saved there.
-    """
-    results_log = []
-    fitted_models = {}
+    results_log = [] #stores a list of score rows
+    fitted_models = {}#store each evaluation as value of each trained model name
 
     def evaluate_classifier(name, estimator, X_tr, y_tr, X_te, y_te, cv_splitter, plot_cm=True):
         cv_res = cross_validate(estimator, X_tr, y_tr, cv=cv_splitter, scoring=SCORING, n_jobs=n_jobs)  # cv on training set only
-
+        #cvres contains dict for each of scoring metrics and data is array containing number per fold
         start = time.perf_counter()
         estimator.fit(X_tr, y_tr)
         train_time = time.perf_counter() - start   # one fit on the whole training set
         fitted_models[name] = estimator
 
         y_pred = estimator.predict(X_te)
-        y_prob = estimator.predict_proba(X_te)[:, 1]  # probability of canceled
+        y_prob = estimator.predict_proba(X_te)[:, 1]  # probability of canceled (all rows, col 1)
 
-        train_acc = estimator.score(X_tr, y_tr)  # compare with test acc to see overfitting
+        train_acc = estimator.score(X_tr, y_tr)  
         test_acc = accuracy_score(y_te, y_pred)
 
         results_log.append({
@@ -165,16 +139,16 @@ def make_evaluator(n_jobs=-1, image_dir=None):
 # saving results and the figures every model shares
 
 def to_builtin(value):
-    """numpy numbers can't go in json directly."""
+    #convert numpy types to normal python types
     return value.item() if isinstance(value, np.generic) else value
 
 
-def best_params_of(search):
+def best_params_of(search):#saves the best hyperparaneters ina json
     return {key: to_builtin(value) for key, value in search.best_params_.items()}
 
 
 def plot_roc_pr(models, X_test, y_test, title, path, figsize=(12, 4.8)):
-    """ROC and precision-recall curves on the test set, one line per model."""
+    #ROC and precision-recall curves on the test set, one line per model
     fig, axes = plt.subplots(1, 2, figsize=figsize)
     for name, estimator in models.items():
         RocCurveDisplay.from_estimator(estimator, X_test, y_test, ax=axes[0], name=name)
@@ -186,7 +160,7 @@ def plot_roc_pr(models, X_test, y_test, title, path, figsize=(12, 4.8)):
 
 
 def plot_feature_importance(model, title, xlabel, path, top=15):
-    """Top features of a tree model, with the names after one-hot encoding."""
+    #Top features of a tree model, with the names after one-hot encoding
     feature_names = model.named_steps["prep"].get_feature_names_out()
     importances = model.named_steps["clf"].feature_importances_
     feat_imp = pd.Series(importances, index=feature_names).sort_values(ascending=False).head(top)
@@ -199,17 +173,15 @@ def plot_feature_importance(model, title, xlabel, path, top=15):
 
 
 def pca_cumulative_variance(preprocess, X_train):
-    """Cumulative explained variance of PCA on the encoded training data (training set only)."""
+    #Cumulative explained variance of PCA on the encoded training data
     X_train_encoded = clone(preprocess).fit_transform(X_train)
-    cum_var = np.cumsum(PCA(random_state=RANDOM_STATE).fit(X_train_encoded).explained_variance_ratio_)
+    cum_var = np.cumsum(PCA(random_state=RANDOM_STATE).fit(X_train_encoded).explained_variance_ratio_) #add up cum sum of the array with variance ratio of each component
     print(f"Total encoded features: {X_train_encoded.shape[1]}")
-    for level in (0.80, 0.90, 0.95):
-        print(f"components for {level:.0%} variance: {n_components_for(cum_var, level)}")
     return cum_var
 
 
 def n_components_for(cum_var, level):
-    """Smallest number of components that keeps `level` of the variance."""
+    #min num of components that keeps a specific level of variance
     return int(np.argmax(cum_var >= level)) + 1
 
 
@@ -227,7 +199,6 @@ def plot_pca_variance(cum_var, levels, path):
 
 
 def plot_lda_projection(model, X_train, y_train, path):
-    """How well the single LDA discriminant separates canceled from not canceled (training set)."""
     z = model[:-1].transform(X_train).ravel()   # everything except the classifier
     fig, ax = plt.subplots(figsize=(6.5, 4))
     ax.hist(z[y_train == 0], bins=50, alpha=0.6, density=True, label="Not Canceled (0)")
@@ -240,7 +211,7 @@ def plot_lda_projection(model, X_train, y_train, path):
 
 
 def save_feature_schema(X, categorical):
-    """Raw columns the models expect, with options / ranges, for the app's input form."""
+    #Raw columns the models expect, with options / ranges, for the app's input form.
     schema = {}
     for col in X.columns:
         if col in categorical:
@@ -252,8 +223,7 @@ def save_feature_schema(X, categorical):
 
 
 def chosen(model_files, variants=None):
-    """Names of the models to train this run. variants: file stems such as ["mlp_tuned", "mlp_tuned_pca"];
-    None trains every model of the family."""
+
     if variants is None:
         return list(model_files)
     stems = {Path(f).stem: name for name, f in model_files.items()}
@@ -264,26 +234,18 @@ def chosen(model_files, variants=None):
 
 
 def search_info(search, search_name, search_method, search_space):
-    """What the best-configuration file records about one tuned model's search."""
     return {"search": search_name, "search_method": search_method, "search_space": search_space,
             "best_params": best_params_of(search), "best_cv_accuracy": float(search.best_score_)}
 
 
 def direct_info(params):
-    """What the best-configuration file records about a model trained on hyperparameters given directly (no search)."""
+     #dict comprehension store k and coverted v for parameters
     return {"search_method": "none: hyperparameters set directly", "best_params": {k: to_builtin(v) for k, v in params.items()}}
 
 
 def save_results(prefix, title, dirs, results_log, fitted_models, X_test, y_test, searches, models_info,
                  model_files, compress=0):
-    """Save what this run trained and merge it with earlier runs of the same family, so training one model
-    replaces only that model's row, configuration, search results and file.
 
-    Writes the comparison table, every search's cv results, the best configuration (one entry per model),
-    the fitted pipelines and ROC / PR curves.
-    searches: {"search name": fitted search}; models_info: {"model name": settings} for the models trained now;
-    model_files: {"model name": "file.joblib"} for every model of the family.
-    """
     results_dir, model_dir, image_dir = dirs
     order = list(model_files)
     trained = [name for name in order if name in fitted_models]

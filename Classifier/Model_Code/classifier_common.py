@@ -21,6 +21,7 @@ CLASSIFIER_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = CLASSIFIER_DIR / "H2_Cleaned_classification.csv"
 
 # metrics reported in cross validation
+#cross_validate receives metrics as dict
 SCORING = {
     "accuracy": "accuracy",
     "precision": "precision",
@@ -32,7 +33,7 @@ SCORING = {
 
 
 def output_dirs(model_name):
-    #Create and return (results, model, image) folders: Results/<model>, Model/<model>, Images/<model>
+    #retrn three output folders per model if they dont exist
     dirs = tuple(CLASSIFIER_DIR / kind / model_name for kind in ("Results", "Model", "Images"))
     for output_dir in dirs:
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -40,7 +41,7 @@ def output_dirs(model_name):
 
 
 def load_data():
-    #Load the cleaned data and split columns into target, inputs, numeric and categorical
+    #Load the classification data and split columns into target, inputs, numeric and categorical
     df = pd.read_csv(DATA_PATH)
     X = df.drop(columns=[TARGET])  # inputs
     y = df[TARGET]  # target
@@ -51,51 +52,47 @@ def load_data():
 
 
 def split_data(X, y):
-    #80/20 stratified train/test split (same for every model)
-    return train_test_split(X, y, test_size=0.20, stratify=y, random_state=RANDOM_STATE)
+    #80 20 stratified train test split
+    return train_test_split(X, y, test_size=0.20, stratify=y, random_state=RANDOM_STATE) # stratify y to keep class proportions same as og data
 
 
 def make_cv():
-    #5 stratified cross validation folds (same for every model)
-    return StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    #5 stratified cross validation folds
+    return StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE) #shuffle the rows before diving
 
 
 def make_preprocess(numeric, categorical):
-    #Fresh, unfitted preprocessing: each column group goes through its own pipeline
+    #each column group goes through its own pipeline
     return ColumnTransformer([
         # name, transformer pipeline, columns
         ("num", Pipeline([
             ("imp", SimpleImputer(strategy="median")),  # fill missing numbers with the column median
-            ("sc", StandardScaler()),  # rescale each column to mean 0 std 1
+            ("sc", StandardScaler()),  # rescale each column (value -mean/std)
         ]), numeric),
         ("cat", Pipeline([
             ("imp", SimpleImputer(strategy="most_frequent")),  # fill missing values with the most common category
             ("oh", OneHotEncoder(  # turn each category into its own 0/1 column
-                handle_unknown="infrequent_if_exist",  # new categories go into the infrequent column instead of crashing
-                min_frequency=0.005,  # categories with less than 0.5% merged into a single infrequent column
-                sparse_output=False,  # dense output required for PCA and LDA
+                handle_unknown="infrequent_if_exist",  # new categories that ddint appear in training go into the infrequent column instead of crashing
+                min_frequency=0.005,  # categories with less than 0.5% freq are merged into a single infrequent column
+                sparse_output=False, #dense output required for PCA and LDA +sklearn doesnt support sparse matrices
             )),
         ]), categorical),
     ])
 
 
 def make_evaluator(n_jobs=-1):
-    #Return (evaluate_classifier, results_log, fitted_models)
-    #results_log gets one row per evaluated model, fitted_models maps name -> fitted estimator
-    #Calling this again starts with empty ones, so re-running the notebook starts clean
-    #n_jobs is passed to cross_validate (XGBoost uses -2 to leave a core free)
-    
-    results_log = []
-    fitted_models = {}
+
+    results_log = [] #stores a list of score rows
+    fitted_models = {}#store each evaluation as value of each trained model name
 
     def evaluate_classifier(name, estimator, X_tr, y_tr, X_te, y_te, cv_splitter, plot_cm=True):
         cv_res = cross_validate(estimator, X_tr, y_tr, cv=cv_splitter, scoring=SCORING, n_jobs=n_jobs)  # cv on training set only
-
+        #cvres contains dict for each of scoring metrics and data is array containing number per fold
         estimator.fit(X_tr, y_tr)
         fitted_models[name] = estimator
 
         y_pred = estimator.predict(X_te)
-        y_prob = estimator.predict_proba(X_te)[:, 1]  # probability of canceled
+        y_prob = estimator.predict_proba(X_te)[:, 1]  # probability of canceled (all rows, col 1)
 
         train_acc = estimator.score(X_tr, y_tr)  # compare with test acc to see overfitting
         test_acc = accuracy_score(y_te, y_pred)
