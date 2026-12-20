@@ -158,6 +158,15 @@ def regression_tuning(family):
     return load_json(config.REG_RESULTS / "regression_tuning.json")[family], "notebook"
 
 
+@st.cache_data
+def clustering_results():
+    """(scores, cluster profiles) of the selected clustering model."""
+    folder = config.CLU_DIRS["results"][0] / config.DEPLOYED_CLUSTERER
+    scores = pd.read_csv(folder / f"{config.DEPLOYED_CLUSTERER}_comparison.csv", index_col=0).loc["tuned"]
+    profile = pd.read_csv(folder / f"{config.DEPLOYED_CLUSTERER}_profile.csv", index_col=0)
+    return scores, profile
+
+
 def all_classification_models():
     """Every saved classification pipeline from both sources, newest source first per family:
     'Family / file · source' -> path. Lets the Predict tab compare an app-trained model with the pretrained one."""
@@ -179,11 +188,13 @@ def clear_caches():
 
 
 def artifact_table():
-    """Every model file under artifacts/ (pretrained and trained), plus the two deployed models."""
+    """Every model file under artifacts/ (pretrained and trained), plus the three deployed models."""
     rows = [{"Source": "deployed", "Task": "classification", "Group": config.DEPLOYED_CLASSIFIER_NAME,
              "path": config.deployed_classifier()},
             {"Source": "deployed", "Task": "regression", "Group": config.DEPLOYED_REGRESSOR_NAME,
-             "path": config.deployed_regressor()}]
+             "path": config.deployed_regressor()},
+            {"Source": "deployed", "Task": "clustering", "Group": config.DEPLOYED_CLUSTERER_NAME,
+             "path": config.deployed_clusterer()}]
     for source in ("pretrained", "trained"):
         for p in sorted((config.ARTIFACTS / source).glob("*/*/*")):
             if p.suffix in (".joblib", ".npy"):

@@ -164,3 +164,23 @@ def clu_dir(kind, algo):
     return old / algo
 CLU_NAMES = {"kmeans": "K-Means", "agglo": "Agglomerative", "gmm": "Gaussian Mixture",
              "dbscan": "DBSCAN", "hdbscan": "HDBSCAN"}
+
+DEPLOYED_CLUSTERER = "kmeans"
+DEPLOYED_CLUSTERER_NAME = "K-Means (Tuned)"
+CLU_SELECTION_RULE = ("practically tied with Gaussian Mixture on silhouette (0.240 vs 0.243), "
+                      "better on Davies-Bouldin and Calinski-Harabasz")
+
+CLUSTER_DESCRIPTIONS = {
+    "C0": ("Very plain agency bookings", "No special requests, booked furthest ahead (about 120 days) and the cheapest "
+                                         "(€90). Mostly groups and offline travel agents."),
+    "C1": ("Plan ahead guests", "Couples staying 3 nights, booked about 80 days ahead, mostly through online travel "
+                                "agents. They make the most special requests."),
+    "C2": ("Last minute short stays", "Booked about 4 days ahead for 1 night. Has the most repeat guests and "
+                                      "corporate bookings, so likely business trips."),
+    "C3": ("Large parties", "About 3 guests per booking, the most children and the highest price (€166). "
+                            "Likely family holidays."),
+}
+
+
+def deployed_clusterer():
+    return clu_dir("models", DEPLOYED_CLUSTERER) / f"{DEPLOYED_CLUSTERER}_tuned.joblib"
