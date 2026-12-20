@@ -3,8 +3,12 @@
   "cv": "5-fold StratifiedKFold",
   "optimization_metric": "accuracy",
   "models": {
+    "LR (Baseline)": {
+      "trained_at": "2026-12-20T06:04:11",
+      "params": "LogisticRegression(max_iter=3000), sklearn defaults otherwise"
+    },
     "LR (Tuned)": {
-      "trained_at": "2026-12-19T02:11:33",
+      "trained_at": "2026-12-20T06:04:11",
       "search_method": "none: hyperparameters set directly",
       "best_params": {
         "clf__solver": "saga",

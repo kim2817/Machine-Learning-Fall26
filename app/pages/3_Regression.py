@@ -4,7 +4,8 @@ import streamlit as st
 import config
 from forms import booking_form
 from inference import load_regression_reference, regression_frame, regression_raw_frame
-from utils import load_csv, load_model, regression_models, regression_results, regression_tuning, show_figures
+from utils import (load_csv, load_model, regression_importance, regression_models, regression_results,
+                   regression_tuning, show_figures)
 
 st.set_page_config(page_title="Regression", layout="wide")
 st.title("Regression: ADR")
@@ -20,7 +21,7 @@ def reference():
 def source_of(family):
     if config.reg_trained_by_script(family):
         return "main.py run"
-    return "notebook run"
+    return "pretrained models"
 
 
 predict_tab, compare_tab, tuning_tab, importance_tab, figures_tab = st.tabs(
@@ -47,7 +48,7 @@ with predict_tab:
         try:
             if hasattr(model, "get_booster"):   # XGBoost: engineered columns with the training categories
                 X = regression_frame(booking, list(model.feature_names_in_), ref)
-            else:                               # main.py Linear / Random Forest pipeline: raw train.csv columns
+            else:                               # Linear / Random Forest pipeline: raw train.csv columns
                 X = regression_raw_frame(booking, list(model.feature_names_in_), ref)
         except ValueError as err:
             st.error(str(err))
@@ -69,7 +70,7 @@ with compare_tab:
     st.write("CV = expanding time-based folds on the training months; Test = the most recent months "
              "(time-based split, evaluated once). Lower MAE/RMSE and higher R² are better.")
     st.write(f"**Deployed** = the model the app predicts with ({config.REG_SELECTION_RULE}). "
-             "Source = where each row comes from: the `main.py` training run if there is one, else the notebooks.")
+             "Source = where each row comes from: the `main.py` training run if there is one, else the pretrained models.")
     view = results.drop(columns=["Family", "Version"]).copy()
     view.insert(1, "Role", view["Model"].map(lambda m: "★ Deployed" if m == config.DEPLOYED_REGRESSOR_NAME else ""))
     st.dataframe(view, hide_index=True, width="stretch", height=35 * (len(view) + 1) + 3,
@@ -138,11 +139,21 @@ with tuning_tab:
 
 # ---------- importance ----------
 with importance_tab:
-    model = load_model(config.deployed_regressor())
-    kind = st.radio("Importance type", ["gain", "weight", "cover"], horizontal=True,
-                    help="gain = average loss reduction of the splits on a feature; weight = number of splits.")
-    scores = pd.Series(model.get_booster().get_score(importance_type=kind)).sort_values()
-    st.bar_chart(scores / scores.sum(), horizontal=True)
+    imp_choice = st.selectbox("Model", names, index=names.index(deployed) if deployed in names else 0, key="imp_model")
+    model = load_model(models[imp_choice])
+    kind = "gain"
+    if hasattr(model, "get_booster"):
+        kind = st.radio("Importance type", ["gain", "weight", "cover"], horizontal=True,
+                        help="gain = average loss reduction of the splits on a feature; weight = number of splits.")
+    elif hasattr(model.regressor_.named_steps["model"], "feature_importances_"):
+        st.caption("Impurity importance: how much the splits on a feature reduce the error, over all trees.")
+    else:
+        st.caption("Size of each coefficient (Box-Cox scale, numbers per standard deviation). "
+                   "Category columns are compared with the category that was left out.")
+    scores = regression_importance(model, kind).sort_values(ascending=False)
+    if len(scores) > 30:
+        st.caption(f"Top 30 of {len(scores)} columns.")
+    st.bar_chart(scores.head(30).sort_values(), horizontal=True)
 
 # ---------- figures ----------
 with figures_tab:
@@ -150,5 +161,5 @@ with figures_tab:
     if config.reg_trained_by_script(family):
         show_figures(config.reg_dir("images", family))
     else:
-        st.info("No saved figures yet: this family's results come from the notebooks (their plots are inside them). "
+        st.info("No saved figures yet: this family uses the pretrained models. "
                 "Train it on the **Train** page to save predicted-vs-actual and importance plots here.")

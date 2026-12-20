@@ -112,8 +112,8 @@ def classification_configs(family):
 @st.cache_data
 def regression_results() -> pd.DataFrame:
     """Baseline and tuned rows of every regression family, with Family, Version and Source columns:
-    the main.py run if there is one, else the rows copied from the notebooks."""
-    notebook = pd.read_csv(config.REG_RESULTS / "regression_comparison.csv")
+    the main.py run if there is one, else the results of the pretrained models."""
+    pretrained = pd.read_csv(config.REG_RESULTS / "regression_comparison.csv")
     frames = []
     for family, prefix in config.REG_FAMILIES.items():
         if config.reg_trained_by_script(family):
@@ -126,7 +126,7 @@ def regression_results() -> pd.DataFrame:
                     versions.append("Tuned")
             frame = frame.assign(Family=family, Version=versions, Source="main.py")
         else:
-            frame = notebook[notebook["Family"] == family].assign(Source="notebook")
+            frame = pretrained[pretrained["Family"] == family].assign(Source="pretrained")
         frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
@@ -134,20 +134,33 @@ def regression_results() -> pd.DataFrame:
 def regression_models():
     """'Family / file' -> path of every regression model the Predict tab can use.
 
-    main.py models for the families it has trained; otherwise the pretrained copies of the notebook models
-    (only XGBoost saved models; the Linear Regression and Random Forest notebooks saved none).
+    main.py models for the families it has trained, otherwise the pretrained ones.
     """
     models = {}
     for family in config.REG_FAMILIES:
         if config.reg_trained_by_script(family):
             for path in sorted(config.reg_dir("models", family).glob("*.joblib")):
                 models[f"{family} / {path.stem}"] = path
-        elif family == "XGBoost":
+        else:
             for name in ["baseline", "tuned"]:
                 path = config.REG_MODELS / family / f"{name}.joblib"
                 if path.exists():
-                    models[f"{family} / {name} (notebook)"] = path
+                    models[f"{family} / {name} (pretrained)"] = path
     return models
+
+
+def regression_importance(model, kind="gain"):
+    """Share of each feature in one saved regressor, as a Series (feature -> share, adds up to 1).
+    XGBoost: its own importance of the given kind; Random Forest: impurity importance;
+    Linear Regression / Ridge: |coefficient| on the Box-Cox scale, numbers per standard deviation."""
+    if hasattr(model, "get_booster"):
+        scores = pd.Series(model.get_booster().get_score(importance_type=kind))
+    else:
+        pipe = model.regressor_
+        last = pipe.named_steps["model"]
+        values = last.feature_importances_ if hasattr(last, "feature_importances_") else abs(last.coef_)
+        scores = pd.Series(values, index=pipe.named_steps["prep"].get_feature_names_out())
+    return scores / scores.sum()
 
 
 def regression_tuning(family):
@@ -155,7 +168,7 @@ def regression_tuning(family):
     if config.reg_trained_by_script(family):
         prefix = config.REG_FAMILIES[family]
         return load_json(config.reg_dir("results", family) / f"{prefix}_best_config.json"), "main.py"
-    return load_json(config.REG_RESULTS / "regression_tuning.json")[family], "notebook"
+    return load_json(config.REG_RESULTS / "regression_tuning.json")[family], "pretrained"
 
 
 @st.cache_data
